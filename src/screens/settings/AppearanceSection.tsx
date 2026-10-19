@@ -1,6 +1,12 @@
-import { IoContrast, IoMoon, IoSparkles, IoSunny } from "react-icons/io5";
+import {
+  IoContrast,
+  IoMoon,
+  IoSparkles,
+  IoSunny,
+} from "react-icons/io5";
 import Container from "@/ui/settings/Container";
 import SettingsHeader from "@/ui/settings/Header";
+import OptionSelect from "@/ui/settings/OptionSelect";
 import { useId } from "react";
 import {
   MOTION_LEVELS,
@@ -77,37 +83,15 @@ export function AppearanceSection() {
       <Container>
         <Container.Header icon={<IoContrast />} heading="Theme" />
         <Container.Body className="px-4 py-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {OPTIONS.map((option) => {
-            const selected = theme === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setTheme(option.id)}
-                aria-pressed={selected}
-                className={`flex flex-col gap-1.5 rounded-xl border p-4 text-left transition-colors ${
-                  selected
-                    ? "border-accent bg-accent-soft"
-                    : "border-line bg-surface hover:border-line-strong"
-                }`}
-              >
-                <span
-                  className={`text-xl ${selected ? "text-accent" : "text-muted"}`}
-                  aria-hidden
-                >
-                  {option.icon}
-                </span>
-                <span className="text-sm font-semibold text-ink">
-                  {option.label}
-                </span>
-                <span className="text-[11px] leading-snug text-muted">
-                  {option.description}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <OptionSelect
+          options={OPTIONS.map((option) => ({
+            icon: option.icon,
+            title: option.label,
+            subtitle: option.description,
+            selected: theme === option.id,
+            onSelect: () => setTheme(option.id),
+          }))}
+        />
         </Container.Body>
       </Container>
 
@@ -167,4 +151,3 @@ export function AppearanceSection() {
     </div>
   );
 }
-

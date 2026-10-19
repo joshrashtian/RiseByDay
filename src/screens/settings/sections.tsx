@@ -18,20 +18,22 @@ export type SettingsSection =
   | "categories"
   | "profile"
   | "connected-calendars"
+  | "calendar"
   | "spotify"
   | "hevy"
   | "audio";
 
 export const DEFAULT_SECTION: SettingsSection = "home";
 
-export type SettingsGroup = "overview" | "personalize" | "account" | "integrations";
+export type SettingsGroup = "overview" | "personalize" | "account" | "integrations" | "general";
 
-/** Display order and labels for nav groups. `null` renders without a heading. */
 export const GROUPS: { id: SettingsGroup; label: string | null }[] = [
   { id: "overview", label: null },
   { id: "personalize", label: "Personalize" },
+    { id: "general", label: "General"},
   { id: "account", label: "Account" },
   { id: "integrations", label: "Integrations" },
+
 ];
 
 export interface SectionMeta {
@@ -40,7 +42,6 @@ export interface SectionMeta {
   description: string;
   icon: React.ReactNode;
   group: SettingsGroup;
-  /** Optional subheading within the group; consecutive sections sharing one render under it. */
   subgroup?: string;
 }
 
@@ -74,6 +75,13 @@ const ALL_SECTIONS: SectionMeta[] = [
     description: "Create and manage task categories",
     icon: <IoColorPaletteOutline />,
     group: "personalize",
+  },
+  {
+    id: "calendar",
+    label: "Calendar",
+    description: "Settings for the Calendar Aspect of RiseByDay.",
+    icon: <IoCalendarOutline />,
+    group: "general",
   },
   {
     id: "profile",
@@ -118,13 +126,11 @@ export const SECTIONS = ALL_SECTIONS.filter(
   (s) => SPOTIFY_ENABLED || s.id !== "spotify",
 );
 
-/** Visible sections bucketed by group, in `GROUPS` order; empty groups dropped. */
 export const GROUPED_SECTIONS = GROUPS.map((group) => ({
   ...group,
   sections: SECTIONS.filter((s) => s.group === group.id),
 })).filter((g) => g.sections.length > 0);
 
-/** All sections except the home hub itself. */
 export const NON_HOME_SECTIONS = SECTIONS.filter((s) => s.id !== "home");
 
 export const getSectionMeta = (id: SettingsSection): SectionMeta | undefined =>

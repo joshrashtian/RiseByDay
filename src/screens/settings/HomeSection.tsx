@@ -1,6 +1,7 @@
 import { useSettings } from "@/providers/SettingsProvider";
 import { NON_HOME_SECTIONS } from "./sections";
 import SettingsHeader from "@/ui/settings/Header";
+import Container from "@/ui/settings/Container";
 
 export default function HomeSection() {
   const { navigate } = useSettings();
@@ -12,13 +13,13 @@ export default function HomeSection() {
 
       </SettingsHeader>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Container className="grid grid-cols-1 p-5 gap-3 sm:grid-cols-2">
         {NON_HOME_SECTIONS.map((section) => (
           <button
             key={section.id}
             type="button"
             onClick={() => navigate(section.id)}
-            className="group flex items-start gap-3 rounded-2xl border border-line/80 bg-surface/70 p-4 text-left transition-all hover:border-accent hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:hover:border-accent"
+            className="group flex items-start gap-3 rounded-2xl  bg-surface/70 hover:bg-surface-90 p-4 text-left transition-all hover:border-accent hover:bg-surface hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:hover:border-accent"
           >
             <span className="mt-0.5 text-2xl text-accent transition-colors group-hover:text-accent dark:text-blue-400">
               {section.icon}
@@ -33,7 +34,7 @@ export default function HomeSection() {
             </span>
           </button>
         ))}
-      </div>
+      </Container>
     </div>
   );
 }

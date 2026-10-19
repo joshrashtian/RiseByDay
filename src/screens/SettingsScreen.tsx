@@ -18,6 +18,7 @@ import {
   SECTIONS,
 } from "./settings/sections";
 import type { SettingsSection } from "./settings/sections";
+import CalendarSettings from "./settings/CalendarSettings";
 
 export const SettingsScreen = ({ modal = false }: { modal?: boolean }) => {
   return (
@@ -48,6 +49,7 @@ const SettingsScreenContent = ({ modal = false }: { modal?: boolean }) => {
     spotify: () => <SpotifySection />,
     hevy: () => <HevySection />,
     audio: () => <AudioSection />,
+    "calendar": () => <CalendarSettings />
   };
 
   return (

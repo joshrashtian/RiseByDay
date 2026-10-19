@@ -2,6 +2,11 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { clampAppZoom } from "@/lib/appZoom";
 import { migrateLocalStorageKey } from "@/lib/storageMigration";
+import {
+  DEFAULT_CALENDAR_DENSITY,
+  normalizeCalendarDensity,
+  type CalendarDensity,
+} from "@/lib/calendarDensity";
 import type {
   AudioPrefs,
   BlockConfig,
@@ -75,6 +80,7 @@ type SettingsState = {
   dayTransitionEnabled: boolean;
   motionLevel: MotionLevel;
   zoomLevel: number;
+  calendarDensity: CalendarDensity;
   sidebar: SidebarState;
   rightPanel: RightPanelState;
   pinnedToolkitPanels: string[];
@@ -94,6 +100,7 @@ type SettingsState = {
   setDayTransitionEnabled: (enabled: boolean) => void;
   setMotionLevel: (level: MotionLevel) => void;
   setZoomLevel: (level: number) => void;
+  setCalendarDensity: (density: CalendarDensity) => void;
   setSidebar: (state: Partial<SidebarState>) => void;
   setRightPanel: (state: Partial<RightPanelState>) => void;
   setPinnedToolkitPanels: (panelIds: string[]) => void;
@@ -282,6 +289,7 @@ export const useSettingsStore = create<SettingsState>()(
           : true,
       motionLevel: "full",
       zoomLevel: 1,
+      calendarDensity: DEFAULT_CALENDAR_DENSITY,
       sidebar: DEFAULT_SIDEBAR,
       rightPanel: DEFAULT_RIGHT_PANEL,
       pinnedToolkitPanels: [],
@@ -332,6 +340,8 @@ export const useSettingsStore = create<SettingsState>()(
       setMotionLevel: (level) =>
         set({ motionLevel: normalizeMotionLevel(level) }),
       setZoomLevel: (level) => set({ zoomLevel: clampAppZoom(level) }),
+      setCalendarDensity: (density) =>
+        set({ calendarDensity: normalizeCalendarDensity(density) }),
       setSidebar: (partial) =>
         set((s) => ({ sidebar: { ...s.sidebar, ...partial } })),
       setRightPanel: (partial) =>
@@ -394,6 +404,7 @@ export const useSettingsStore = create<SettingsState>()(
         dayTransitionEnabled: state.dayTransitionEnabled,
         motionLevel: state.motionLevel,
         zoomLevel: state.zoomLevel,
+        calendarDensity: state.calendarDensity,
         sidebar: state.sidebar,
         rightPanel: state.rightPanel,
         pinnedToolkitPanels: state.pinnedToolkitPanels,
@@ -420,6 +431,7 @@ export const useSettingsStore = create<SettingsState>()(
                 : DEFAULT_COLOR_THEME_ID,
             customColorThemes: normalizeCustomColorThemes(p.customColorThemes),
             motionLevel: normalizeMotionLevel(p.motionLevel),
+            calendarDensity: normalizeCalendarDensity(p.calendarDensity),
             audioPrefs: normalizeSettingsAudio(p.audioPrefs, customSounds),
           } as SettingsState;
         }

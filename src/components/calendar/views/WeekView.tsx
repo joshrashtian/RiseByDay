@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   IoAdd,
@@ -28,6 +29,11 @@ import {
 } from "../../../lib/taskCategories";
 import { isIcsTask } from "../../../lib/icsTasks";
 import { formatTaskDue } from "../../../lib/taskDates";
+import {
+  clientRectToFixedPosition,
+  getAppZoomLevel,
+  isCssHtmlZoomActive,
+} from "../../../lib/appZoom";
 import { useContextMenu } from "../../../providers/ContextMenuProvider";
 import { Tooltip } from "../../base/tooltip/tooltip";
 import BottomSheet from "../../../ui/BottomSheet";
@@ -39,6 +45,8 @@ import {
 } from "@/lib/integrations/spotify/history";
 import { useSpotifyStore } from "@/stores/spotifyStore";
 import { SPOTIFY_ENABLED } from "@/lib/featureFlags";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { calendarSlotHeightPx } from "@/lib/calendarDensity";
 import {
   SpotifySessionRail,
   SPOTIFY_RAIL_WIDTH_PX,
@@ -283,7 +291,6 @@ type MinuteRange = {
 const MINUTES_PER_DAY = 24 * 60;
 const NO_SESSIONS: ListeningSession[] = [];
 const SLOTS_PER_DAY = MINUTES_PER_DAY / 15;
-const MIN_SLOT_HEIGHT_PX = 28;
 
 const SMOOTH_DRAG_SPRING = {
   type: "spring" as const,
@@ -883,6 +890,9 @@ export function WeekView({
   anchorToWeekStart = true,
 }: WeekViewProps) {
   const { openMenu } = useContextMenu();
+  const slotHeightPx = calendarSlotHeightPx(
+    useSettingsStore((s) => s.calendarDensity),
+  );
   const safeDayCount = Math.max(1, Math.min(14, dayCount));
   const rangeStart = anchorToWeekStart
     ? startDay.startOf("week")
@@ -940,6 +950,62 @@ export function WeekView({
   const [quickAddCategory, setQuickAddCategory] = useState<string | undefined>(
     undefined,
   );
+  // Dragged by hand rather than with motion's `drag`: the position lives in
+  // `quickAddAnchor`, so nothing can animate it back after release.
+  const quickAddPanelRef = useRef<HTMLDivElement>(null);
+  const quickAddDragRef = useRef<{
+    pointerX: number;
+    pointerY: number;
+    left: number;
+    top: number;
+  } | null>(null);
+
+  const startQuickAddDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !quickAddAnchor) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    quickAddDragRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      left: quickAddAnchor.left,
+      top: quickAddAnchor.top,
+    };
+  };
+
+  const moveQuickAddDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = quickAddDragRef.current;
+    const panel = quickAddPanelRef.current;
+    if (!drag || !panel) return;
+    // Under CSS zoom, pointer deltas are scaled but `position: fixed` is not.
+    const zoom = isCssHtmlZoomActive() ? getAppZoomLevel() : 1;
+    const { width, height } = clientRectToFixedPosition(
+      panel.getBoundingClientRect(),
+    );
+    const viewportWidth = window.innerWidth / zoom;
+    const viewportHeight = window.innerHeight / zoom;
+    const margin = 8;
+    // The anchor is the panel's bottom-center (it is translated -50% / -100%).
+    const left = drag.left + (event.clientX - drag.pointerX) / zoom;
+    const top = drag.top + (event.clientY - drag.pointerY) / zoom;
+    setQuickAddAnchor({
+      left: Math.min(
+        viewportWidth - width / 2 - margin,
+        Math.max(width / 2 + margin, left),
+      ),
+      top: Math.min(
+        viewportHeight - margin,
+        Math.max(height + margin, top),
+      ),
+    });
+  };
+
+  const endQuickAddDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!quickAddDragRef.current) return;
+    quickAddDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
   const editPreviewRange = resolvePreviewRange(editInteraction, editTarget);
   const createPreviewRange = resolveCreatePreviewRange(dragSelection);
   const previewRange = editPreviewRange ?? createPreviewRange;
@@ -1125,7 +1191,7 @@ export function WeekView({
           className="grid min-h-full"
           style={{
             gridTemplateColumns: `74px repeat(${safeDayCount}, minmax(116px, 1fr))`,
-            gridTemplateRows: `auto auto repeat(${SLOTS_PER_DAY}, minmax(${MIN_SLOT_HEIGHT_PX}px, 1fr))`,
+            gridTemplateRows: `auto auto repeat(${SLOTS_PER_DAY}, minmax(${slotHeightPx}px, 1fr))`,
             minWidth: `${74 + safeDayCount * 116}px`,
           }}
         >
@@ -1380,9 +1446,8 @@ export function WeekView({
         </div>
       </div>
       {quickAddDraft ? (
-        <motion.div
-          drag
-          dragMomentum={false}
+        <div
+          ref={quickAddPanelRef}
           className="fixed z-50 w-[min(92vw,420px)] origin-top-left rounded-2xl border border-line/90 bg-surface/70 backdrop-blur-2xl p-4 shadow-lg -translate-x-1/2 -translate-y-full"
           style={{
             left: quickAddAnchor?.left ?? undefined,
@@ -1390,12 +1455,19 @@ export function WeekView({
           }}
         >
           <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-sm text-muted">
+            <div
+              onPointerDown={startQuickAddDrag}
+              onPointerMove={moveQuickAddDrag}
+              onPointerUp={endQuickAddDrag}
+              onPointerCancel={endQuickAddDrag}
+              className="flex flex-1 cursor-grab touch-none select-none items-center gap-1.5 rounded-lg px-1 py-1 text-sm text-muted transition-colors hover:bg-sunken active:cursor-grabbing"
+            >
+
               <IoTimeOutline className="text-base" />
               {quickAddDraft.start.toFormat("EEE")} ·{" "}
               {quickAddTimeRangeLabel(quickAddDraft.start, quickAddDraft.end)} ·{" "}
               {quickAddDurationLabel(quickAddDraft.start, quickAddDraft.end)}
-            </p>
+            </div>
             <button
               type="button"
               onClick={clearQuickAdd}
@@ -1484,7 +1556,7 @@ export function WeekView({
               Open Editor
             </button>
           </div>
-        </motion.div>
+        </div>
       ) : null}
       <BottomSheet
         open={bottomSheetOpen}

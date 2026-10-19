@@ -24,3 +24,10 @@ export const GOOGLE_CALENDAR_ENABLED =
  * unless `VITE_ENABLE_PROJECTS=true`.
  */
 export const PROJECTS_ENABLED = import.meta.env.VITE_ENABLE_PROJECTS === "true";
+
+/**
+ * Full-screen Rive animation played when switching between Current Block and
+ * All Day. Off unless `VITE_ENABLE_DAY_TRANSITION=true`.
+ */
+export const DAY_TRANSITION_ENABLED =
+  import.meta.env.VITE_ENABLE_DAY_TRANSITION === "true";

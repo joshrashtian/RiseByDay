@@ -17,6 +17,7 @@ import {
   useViewModelInstanceString,
 } from "@rive-app/react-canvas";
 import { useSettingsStore } from "../stores/settingsStore";
+import { DAY_TRANSITION_ENABLED } from "@/lib/featureFlags";
 
 export type { DayFocusMode } from "@/types";
 import type { DayFocusMode } from "@/types";
@@ -155,7 +156,7 @@ export const DayTransitionProvider = ({
   ) => {
     if (nextMode === focusMode) return;
 
-    if (isTransitionAnimationEnabled) {
+    if (DAY_TRANSITION_ENABLED && isTransitionAnimationEnabled) {
       if (clearTransitionTimerRef.current) {
         window.clearTimeout(clearTransitionTimerRef.current);
       }
@@ -189,7 +190,7 @@ export const DayTransitionProvider = ({
 
   return (
     <DayTransitionContext.Provider value={value}>
-      {isTransitionAnimationEnabled && activeTransition ? (
+      {DAY_TRANSITION_ENABLED && isTransitionAnimationEnabled && activeTransition ? (
         <div
           key={`${activeTransition.from}-${activeTransition.to}`}
           className="pointer-events-none fixed inset-0 z-9999 "
