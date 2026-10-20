@@ -858,17 +858,21 @@ function WeekDayTimeColumn({
 function WeekTimeLabelsColumn({ quarterSlots }: { quarterSlots: number[] }) {
   return (
     <div
-      className="grid grid-rows-96 border-r border-line/80 bg-sunken/55"
+      className="relative min-h-0 border-r border-line/80 bg-sunken/55"
       style={{ gridRow: `3 / span ${SLOTS_PER_DAY}`, gridColumn: 1 }}
     >
-      {quarterSlots.map((minuteOfDay) => (
-        <div
-          key={`time-${minuteOfDay}`}
-          className="flex min-h-0 items-start px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted"
-        >
-          {minuteOfDay % 60 === 0 ? minuteOfDayToLabel(minuteOfDay) : ""}
-        </div>
-      ))}
+      {/* Absolutely positioned so label text never sets a minimum row height. */}
+      {quarterSlots
+        .filter((minuteOfDay) => minuteOfDay % 60 === 0)
+        .map((minuteOfDay) => (
+          <div
+            key={`time-${minuteOfDay}`}
+            className="absolute inset-x-0 whitespace-nowrap px-2 pt-0.5 text-[10px] leading-none font-semibold uppercase tracking-wide text-muted"
+            style={{ top: `${(minuteOfDay / MINUTES_PER_DAY) * 100}%` }}
+          >
+            {minuteOfDayToLabel(minuteOfDay)}
+          </div>
+        ))}
     </div>
   );
 }

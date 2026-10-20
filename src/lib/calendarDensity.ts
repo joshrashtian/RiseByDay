@@ -7,9 +7,9 @@ export const DEFAULT_CALENDAR_DENSITY: CalendarDensity = "comfortable";
 
 /** Height of one 15-minute slot, in px. An hour is four slots. */
 const SLOT_HEIGHT_PX: Record<CalendarDensity, number> = {
-  compact: 14,
+  compact: 8,
   comfortable: 20,
-  spacious: 28,
+  spacious: 50,
 };
 
 export function calendarSlotHeightPx(density: CalendarDensity): number {

@@ -113,7 +113,7 @@ export default function ProfileScreen() {
             {statTiles.map((tile) => (
               <div
                 key={tile.label}
-                className="first:rounded-tl-2xl last:rounded-br-2xl  bg-surface/70 p-4"
+                className="first:rounded-tl-4xl last:rounded-br-4xl rounded-xl shadow-md shadow-slate-200  bg-surface/70 p-4"
               >
                 <p className="text-md font-semibold lowercase  text-faint">
                   {tile.label}
