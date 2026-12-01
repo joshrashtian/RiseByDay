@@ -10,7 +10,31 @@ export type {
   UpdateTaskPayload,
 } from "./index";
 
-import type { RecurrenceWeekday, TaskRecurrence, TaskKind } from "./index";
+import type {
+  CanvasTaskMetadata,
+  RecurrenceWeekday,
+  TaskRecurrence,
+  TaskKind,
+} from "./index";
+
+/** Revives `metadata.canvas` from storage or a Supabase row; drops junk. */
+export function parseCanvasMetadata(raw: unknown): CanvasTaskMetadata | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const pick = (key: string) =>
+    typeof o[key] === "string" && (o[key] as string).trim()
+      ? (o[key] as string).trim()
+      : undefined;
+  const course = pick("course");
+  const courseId = pick("courseId");
+  const assignmentUrl = pick("assignmentUrl");
+  if (!course && !courseId && !assignmentUrl) return undefined;
+  return {
+    ...(course ? { course } : {}),
+    ...(courseId ? { courseId } : {}),
+    ...(assignmentUrl ? { assignmentUrl } : {}),
+  };
+}
 
 export function normalizeRecurrenceWeekdays(
   input: unknown,
@@ -60,7 +84,8 @@ export function parseTaskKind(raw: unknown): TaskKind | undefined {
     raw === "reminder" ||
     raw === "habit" ||
     raw === "class" ||
-    raw === "ics"
+    raw === "ics" ||
+    raw === "canvas-ics"
   )
     return raw;
   if (raw === "todo") return "task";

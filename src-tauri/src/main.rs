@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod canvas_feed;
 mod google_calendar_oauth;
 mod notis;
 mod oauth_loopback;
@@ -30,6 +31,7 @@ fn main() {
             open_cognition_macro::open_cognition_bar,
             open_cognition_macro::hide_cognition_bar,
             spotify_oauth::spotify_oauth_listen,
+            canvas_feed::fetch_canvas_feed,
             google_calendar_oauth::google_oauth_listen,
             notis::schedule_notification,
             notis::cancel_notification,

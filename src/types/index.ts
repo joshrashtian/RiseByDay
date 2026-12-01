@@ -8,7 +8,7 @@
 
 export type TaskPriority = "low" | "medium" | "high";
 export type TaskKind =
-  "task" | "event" | "reminder" | "habit" | "class" | "ics";
+  "task" | "event" | "reminder" | "habit" | "class" | "ics" | "canvas-ics";
 
 export type RecurrenceFrequency = "daily" | "weekly" | "monthly";
 export type RecurrenceWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -20,11 +20,23 @@ export type TaskRecurrence = {
   untilDate?: Date;
 };
 
+/** Set on `canvas-ics` tasks by the Canvas feed import; refreshed on every sync. */
+export type CanvasTaskMetadata = {
+  /** Course name from the trailing `[...]` of the event title. */
+  course?: string;
+  /** Canvas course id from the event URL (`/courses/<id>/…`). Stable across
+   * terms, unlike the name — the future `course_id` column backfills from it. */
+  courseId?: string;
+  /** Link to the assignment in Canvas; always https. */
+  assignmentUrl?: string;
+};
+
 export type TaskMetadata = {
   class?: {
     location?: string;
     grade?: string;
   };
+  canvas?: CanvasTaskMetadata;
 };
 
 export type Task = {
@@ -67,6 +79,21 @@ export type ImportIcsTaskPayload = {
   classLocation?: string;
   description?: string;
   icsUid: string;
+};
+
+export type ImportCanvasTaskPayload = {
+  icsUid: string;
+  title: string;
+  dueDate: Date;
+  endDate?: Date;
+  description?: string;
+  canvas: CanvasTaskMetadata;
+};
+
+export type CanvasImportResult = {
+  added: number;
+  updated: number;
+  removed: number;
 };
 
 export type AddTaskPayload = {
@@ -228,7 +255,7 @@ export type SpotifyNowPlaying = {
   progressMs: number;
   isPlaying: boolean;
   trackUrl?: string;
-  
+
 };
 
 export type SpotifyAccount = {

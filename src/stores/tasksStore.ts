@@ -1,8 +1,17 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { AddTaskPayload, ImportIcsTaskPayload, Task, UpdateTaskPayload } from "@/types";
+import type {
+  AddTaskPayload,
+  CanvasImportResult,
+  ImportCanvasTaskPayload,
+  ImportIcsTaskPayload,
+  Task,
+  TaskMetadata,
+  UpdateTaskPayload,
+} from "@/types";
 import {
   normalizeTaskTags,
+  parseCanvasMetadata,
   parseTaskKind,
   parseTaskRecurrence,
 } from "../types/task";
@@ -49,6 +58,14 @@ type TasksState = {
     payloads: ImportIcsTaskPayload[],
   ) => { imported: number; skipped: number };
   removeAllIcsTasks: () => number;
+  /**
+   * Reconciles `canvas-ics` tasks with a fresh Canvas feed: adds new events,
+   * refreshes feed-owned fields (title, dates, description, `metadata.canvas`)
+   * on existing ones, and removes tasks whose event left the feed. `done`,
+   * notes, priority, block, category and tags belong to the user and are kept.
+   */
+  importCanvasTasks: (payloads: ImportCanvasTaskPayload[]) => CanvasImportResult;
+  removeAllCanvasTasks: () => number;
   clearPendingDeletedIds: (ids: string[]) => void;
   clearPendingCreateIds: (ids: string[]) => void;
   setLastPulledAt: (iso: string) => void;
@@ -58,6 +75,38 @@ type TasksState = {
   upsertFromRemote: (task: Task) => void;
   removeFromRemote: (id: string) => void;
 };
+
+function buildMetadata(
+  classLocation: string | undefined,
+  classGrade: string | undefined,
+  canvas: TaskMetadata["canvas"],
+): TaskMetadata | undefined {
+  const hasClass = Boolean(classLocation || classGrade);
+  if (!hasClass && !canvas) return undefined;
+  return {
+    ...(hasClass
+      ? {
+          class: {
+            ...(classLocation ? { location: classLocation } : {}),
+            ...(classGrade ? { grade: classGrade } : {}),
+          },
+        }
+      : {}),
+    ...(canvas ? { canvas } : {}),
+  };
+}
+
+function sameTime(a: Date | undefined, b: Date | undefined): boolean {
+  return (a?.getTime() ?? null) === (b?.getTime() ?? null);
+}
+
+function sameCanvas(a: TaskMetadata["canvas"], b: TaskMetadata["canvas"]): boolean {
+  return (
+    a?.course === b?.course &&
+    a?.courseId === b?.courseId &&
+    a?.assignmentUrl === b?.assignmentUrl
+  );
+}
 
 function reviveTask(raw: Record<string, unknown>): Task {
   const {
@@ -124,15 +173,12 @@ function reviveTask(raw: Record<string, unknown>): Task {
     typeof icsUidRaw === "string" && icsUidRaw.trim()
       ? icsUidRaw.trim()
       : undefined;
-  const metadata =
-    classLocation || classGrade
-      ? {
-          class: {
-            ...(classLocation ? { location: classLocation } : {}),
-            ...(classGrade ? { grade: classGrade } : {}),
-          },
-        }
-      : undefined;
+  const canvasMetadata = parseCanvasMetadata(
+    rawMetadata && typeof rawMetadata === "object"
+      ? (rawMetadata as Record<string, unknown>).canvas
+      : undefined,
+  );
+  const metadata = buildMetadata(classLocation, classGrade, canvasMetadata);
 
   const parentIdRaw = (raw as Record<string, unknown>).parentId;
   const parentId =
@@ -400,15 +446,13 @@ export const useTasksStore = create<TasksState>()(
             payload.metadata?.class?.grade?.trim() ||
             payload.classGrade?.trim() ||
             undefined;
-          const metadata =
-            classLocation || classGrade
-              ? {
-                  class: {
-                    ...(classLocation ? { location: classLocation } : {}),
-                    ...(classGrade ? { grade: classGrade } : {}),
-                  },
-                }
-              : undefined;
+          // The editor doesn't know about `metadata.canvas`; keep the
+          // feed's copy so editing a Canvas task doesn't drop its course.
+          const metadata = buildMetadata(
+            classLocation,
+            classGrade,
+            payload.metadata?.canvas ?? existing?.metadata?.canvas,
+          );
           const tags = normalizeTaskTags(payload.tags ?? []);
           const dueDate = payload.dueDate;
           const endDate =
@@ -690,6 +734,139 @@ export const useTasksStore = create<TasksState>()(
 
         set({ tasks: remaining, pendingDeletedIds: [...pendingDeletedIds] });
         return removed;
+      },
+
+      importCanvasTasks: (payloads) => {
+        const s = get();
+        const now = new Date();
+        const incoming = new Map<string, ImportCanvasTaskPayload>();
+        for (const payload of payloads) {
+          if (payload.title.trim()) incoming.set(payload.icsUid, payload);
+        }
+
+        let updated = 0;
+        const seen = new Set<string>();
+        const removedIds = new Set<string>();
+        // An empty feed is more likely a Canvas hiccup than a student with zero
+        // events, so it never wipes existing tasks.
+        const allowRemoval = incoming.size > 0;
+
+        const tasks: Task[] = [];
+        for (const task of s.tasks) {
+          const payload = task.icsUid ? incoming.get(task.icsUid) : undefined;
+
+          if (payload && !seen.has(payload.icsUid)) {
+            seen.add(payload.icsUid);
+            // A plain `ics` copy of the same event (e.g. the feed imported as a
+            // file earlier) is upgraded rather than duplicated.
+            const title = payload.title.trim();
+            const description = payload.description?.trim() || undefined;
+            const canvas = Object.keys(payload.canvas).length
+              ? payload.canvas
+              : undefined;
+            const changed =
+              task.kind !== "canvas-ics" ||
+              task.title !== title ||
+              !sameTime(task.dueDate, payload.dueDate) ||
+              !sameTime(task.endDate, payload.endDate) ||
+              task.description !== description ||
+              !sameCanvas(task.metadata?.canvas, canvas);
+
+            if (!changed) {
+              tasks.push(task);
+              continue;
+            }
+            updated += 1;
+            tasks.push({
+              ...task,
+              kind: "canvas-ics",
+              title,
+              dueDate: payload.dueDate,
+              endDate: payload.endDate,
+              description,
+              metadata: buildMetadata(
+                task.metadata?.class?.location,
+                task.metadata?.class?.grade,
+                canvas,
+              ),
+              // Only real changes bump updatedAt, so an unchanged feed
+              // doesn't re-push every Canvas row on the next sync.
+              updatedAt: now,
+            });
+            continue;
+          }
+
+          if (allowRemoval && task.kind === "canvas-ics" && !task.parentId) {
+            removedIds.add(task.id);
+            for (const id of collectDescendantIds(s.tasks, task.id)) {
+              removedIds.add(id);
+            }
+            continue;
+          }
+
+          tasks.push(task);
+        }
+
+        const kept = removedIds.size
+          ? tasks.filter((t) => !removedIds.has(t.id))
+          : tasks;
+
+        let added = 0;
+        for (const payload of incoming.values()) {
+          if (seen.has(payload.icsUid)) continue;
+          added += 1;
+          const description = payload.description?.trim() || undefined;
+          const canvas = Object.keys(payload.canvas).length
+            ? payload.canvas
+            : undefined;
+          kept.push({
+            id: crypto.randomUUID(),
+            kind: "canvas-ics",
+            title: payload.title.trim(),
+            done: false,
+            createdAt: now,
+            updatedAt: now,
+            dueDate: payload.dueDate,
+            ...(payload.endDate ? { endDate: payload.endDate } : {}),
+            ...(description ? { description } : {}),
+            ...(canvas ? { metadata: { canvas } } : {}),
+            icsUid: payload.icsUid,
+          });
+        }
+
+        if (added || updated || removedIds.size) {
+          set({
+            tasks: kept,
+            pendingDeletedIds: removedIds.size
+              ? [...new Set([...s.pendingDeletedIds, ...removedIds])]
+              : s.pendingDeletedIds,
+            pendingCreateIds: removedIds.size
+              ? s.pendingCreateIds.filter((id) => !removedIds.has(id))
+              : s.pendingCreateIds,
+          });
+        }
+
+        return { added, updated, removed: removedIds.size };
+      },
+
+      removeAllCanvasTasks: () => {
+        const s = get();
+        const removedIds = new Set<string>();
+        for (const task of s.tasks) {
+          if (task.kind !== "canvas-ics") continue;
+          removedIds.add(task.id);
+          for (const id of collectDescendantIds(s.tasks, task.id)) {
+            removedIds.add(id);
+          }
+        }
+        if (removedIds.size === 0) return 0;
+
+        set({
+          tasks: s.tasks.filter((t) => !removedIds.has(t.id)),
+          pendingDeletedIds: [...new Set([...s.pendingDeletedIds, ...removedIds])],
+          pendingCreateIds: s.pendingCreateIds.filter((id) => !removedIds.has(id)),
+        });
+        return removedIds.size;
       },
 
       clearPendingDeletedIds: (ids) =>

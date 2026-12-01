@@ -7,6 +7,8 @@ export type ParsedIcsEvent = {
   endDate?: Date;
   location?: string;
   category?: string;
+  description?: string;
+  url?: string;
 };
 
 export type ParseIcsResult = {
@@ -94,6 +96,8 @@ function parseVeventBlock(lines: string[]): ParsedIcsEvent | null {
   const endDate = endDateRaw ? parseIcsDateValue(endDateRaw) : undefined;
   const location = fields.get("LOCATION")?.trim() || undefined;
   const category = fields.get("CATEGORIES")?.trim() || undefined;
+  const description = fields.get("DESCRIPTION")?.trim() || undefined;
+  const url = fields.get("URL")?.trim() || undefined;
 
   return {
     uid,
@@ -102,6 +106,8 @@ function parseVeventBlock(lines: string[]): ParsedIcsEvent | null {
     ...(endDate && endDate > dueDate ? { endDate } : {}),
     ...(location ? { location } : {}),
     ...(category ? { category } : {}),
+    ...(description ? { description } : {}),
+    ...(url ? { url } : {}),
   };
 }
 

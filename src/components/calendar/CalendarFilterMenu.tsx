@@ -16,6 +16,7 @@ import { TASK_KIND_OPTIONS } from "../../lib/taskKinds";
 const KIND_OPTIONS: Array<{ value: TaskKind; label: string }> = [
   ...TASK_KIND_OPTIONS,
   { value: "ics", label: "Imported" },
+  { value: "canvas-ics", label: "Canvas" },
 ];
 
 function toggle<T>(list: T[], value: T): T[] {

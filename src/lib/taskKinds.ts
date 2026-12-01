@@ -8,6 +8,7 @@ import {
   IoSchoolOutline,
 } from "react-icons/io5";
 import type { TaskKind } from "@/types";
+import { CanvasLmsIcon } from "@/ui/icons/CanvasLmsIcon";
 
 export const TASK_KIND_OPTIONS: Array<{ value: TaskKind; label: string }> = [
   { value: "task", label: "Task" },
@@ -72,6 +73,14 @@ const TASK_KIND_VISUALS: Record<TaskKind, TaskKindStyle> = {
       "border-teal-400/70 bg-teal-500/15 text-teal-900 dark:border-teal-500/60 dark:bg-teal-500/20 dark:text-teal-100",
     subtleBadgeClass:
       "border-teal-400/70 bg-teal-100/80 text-teal-900 dark:border-teal-500/60 dark:bg-teal-900/45 dark:text-teal-100",
+  },
+  "canvas-ics": {
+    label: "Canvas",
+    Icon: CanvasLmsIcon,
+    badgeClass:
+      "border-rose-400/70 bg-rose-500/15 text-rose-900 dark:border-rose-500/60 dark:bg-rose-500/20 dark:text-rose-200",
+    subtleBadgeClass:
+      "border-rose-400/70 bg-rose-100/80 text-rose-900 dark:border-rose-500/60 dark:bg-rose-900/45 dark:text-rose-200",
   },
 };
 

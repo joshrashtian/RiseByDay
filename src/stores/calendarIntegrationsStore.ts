@@ -3,7 +3,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { DateTime } from "luxon";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { ConnectedCalendar, CalendarProvider, GoogleTokens } from "@/types";
+import type {
+  CanvasImportResult,
+  ConnectedCalendar,
+  CalendarProvider,
+  GoogleTokens,
+} from "@/types";
+import { parseCanvasFeed } from "@/lib/integrations/canvas/feed";
 
 import {
   buildAuthorizeUrl,
@@ -49,6 +55,42 @@ type GoogleConnection = {
   tokens?: GoogleTokens;
 };
 
+/** Mirrors `CanvasFeedErrorKind` in src-tauri/src/canvas_feed.rs, plus the
+ * frontend-only `unavailable` (not running in the desktop app). */
+export type CanvasSyncErrorKind =
+  | "invalid_url"
+  | "blocked_host"
+  | "unauthorized"
+  | "not_found"
+  | "http"
+  | "too_large"
+  | "not_calendar"
+  | "network"
+  | "unavailable";
+
+export type CanvasSyncError = { kind: CanvasSyncErrorKind; message: string };
+
+/** The link itself is bad: automatic syncs stop until a new link is saved. */
+export const CANVAS_FATAL_ERRORS: ReadonlySet<CanvasSyncErrorKind> = new Set([
+  "invalid_url",
+  "blocked_host",
+  "unauthorized",
+  "not_found",
+]);
+
+function toCanvasSyncError(error: unknown): CanvasSyncError {
+  if (error && typeof error === "object" && "kind" in error && "message" in error) {
+    const { kind, message } = error as { kind: unknown; message: unknown };
+    if (typeof kind === "string" && typeof message === "string") {
+      return { kind: kind as CanvasSyncErrorKind, message };
+    }
+  }
+  return {
+    kind: "network",
+    message: describeError(error, "Couldn't sync with Canvas."),
+  };
+}
+
 export type GoogleImportResult = {
   imported: number;
   skipped: number;
@@ -76,6 +118,24 @@ type CalendarIntegrationsState = {
   lastIcsImportAt?: string;
   lastIcsImportCount?: number;
   markIcsImportComplete: (count: number) => void;
+  /**
+   * Canvas calendar feed link. It embeds a private token (anyone holding it can
+   * read the calendar), so it stays in this device's storage and is never
+   * synced to Supabase.
+   */
+  canvasFeedUrl?: string;
+  setCanvasFeedUrl: (url: string | undefined) => void;
+  /** ISO time of the last sync attempt, successful or not — the scheduler
+   * paces itself off this so failures also wait before retrying. */
+  canvasLastAttemptAt?: string;
+  /** ISO time of the last successful sync. */
+  canvasLastSyncedAt?: string;
+  canvasLastResult?: CanvasImportResult;
+  canvasError?: CanvasSyncError;
+  isSyncingCanvas: boolean;
+  /** Downloads the feed (in Rust), parses it and reconciles `canvas-ics`
+   * tasks. Returns null when there's no link, a sync is running, or it fails. */
+  syncCanvasFeed: () => Promise<CanvasImportResult | null>;
 };
 
 const DEFAULT_GOOGLE: GoogleConnection = {
@@ -301,6 +361,62 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
             lastIcsImportAt: new Date().toISOString(),
             lastIcsImportCount: count,
           }),
+
+        canvasFeedUrl: undefined,
+        // A new (or removed) link starts from a clean slate, so a fatal error
+        // from the old link doesn't block the first sync of the new one.
+        setCanvasFeedUrl: (url) =>
+          set({
+            canvasFeedUrl: url,
+            canvasLastAttemptAt: undefined,
+            canvasLastSyncedAt: undefined,
+            canvasLastResult: undefined,
+            canvasError: undefined,
+          }),
+
+        isSyncingCanvas: false,
+
+        syncCanvasFeed: async () => {
+          const url = get().canvasFeedUrl;
+          if (!url || get().isSyncingCanvas) return null;
+
+          if (!isTauri()) {
+            set({
+              canvasError: {
+                kind: "unavailable",
+                message: "Canvas sync only runs in the desktop app.",
+              },
+            });
+            return null;
+          }
+
+          set({
+            isSyncingCanvas: true,
+            canvasLastAttemptAt: new Date().toISOString(),
+          });
+
+          try {
+            const text = await invoke<string>("fetch_canvas_feed", { url });
+            // The link may have been changed or removed while downloading.
+            if (get().canvasFeedUrl !== url) return null;
+
+            const { payloads } = parseCanvasFeed(text);
+            const result = useTasksStore.getState().importCanvasTasks(payloads);
+            set({
+              canvasLastSyncedAt: new Date().toISOString(),
+              canvasLastResult: result,
+              canvasError: undefined,
+            });
+            return result;
+          } catch (error) {
+            if (get().canvasFeedUrl === url) {
+              set({ canvasError: toCanvasSyncError(error) });
+            }
+            return null;
+          } finally {
+            set({ isSyncingCanvas: false });
+          }
+        },
       };
     },
     {
@@ -312,6 +428,11 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
         importFutureMonths: state.importFutureMonths,
         lastIcsImportAt: state.lastIcsImportAt,
         lastIcsImportCount: state.lastIcsImportCount,
+        canvasFeedUrl: state.canvasFeedUrl,
+        canvasLastAttemptAt: state.canvasLastAttemptAt,
+        canvasLastSyncedAt: state.canvasLastSyncedAt,
+        canvasLastResult: state.canvasLastResult,
+        canvasError: state.canvasError,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;

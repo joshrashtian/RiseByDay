@@ -78,6 +78,7 @@ const TASK_KIND_COPY: Record<TaskKind, string> = {
   reminder: "One-Time Reminder",
   habit: "Routine or Recurring Practice",
   ics: "Imported Calendar Event (Read-Only)",
+  "canvas-ics": "Canvas Assignment",
 };
 
 const WEEKDAY_OPTIONS: Array<{

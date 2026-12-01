@@ -40,6 +40,7 @@ import { useUserSoundsSync } from "./hooks/useUserSoundsSync";
 import { useMenuNavigation } from "./hooks/useMenuNavigation";
 import { useCreateTaskAction } from "./hooks/useCreateTaskAction";
 import { useGoogleCalendarSync } from "./hooks/useGoogleCalendarSync";
+import { useCanvasFeedSync } from "./hooks/useCanvasFeedSync";
 import { useTaskNotifications } from "./hooks/useTaskNotifications";
 import { useRightPanel } from "./providers/RightPanelProvider";
 import SocialScreen from "./screens/social/SocialScreen";
@@ -68,6 +69,7 @@ export default function App() {
   useUserSoundsSync();
   useCreateTaskAction();
   useGoogleCalendarSync();
+  useCanvasFeedSync();
   useTaskNotifications();
   const [sidebarOffset, setSidebarOffset] = useState(220);
   const [rightPanelOffset, setRightPanelOffset] = useState(0);

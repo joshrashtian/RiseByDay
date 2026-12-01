@@ -10,6 +10,7 @@ import {
 import spotifyIcon from "@/assets/spotifysvg.svg";
 import { HevyLogo } from "@/components/foundations/logos/HevyLogo";
 import { SPOTIFY_ENABLED } from "@/lib/featureFlags";
+import { CanvasLmsIcon } from "@/ui/icons/CanvasLmsIcon";
 
 export type SettingsSection =
   | "home"
@@ -19,6 +20,7 @@ export type SettingsSection =
   | "profile"
   | "connected-calendars"
   | "calendar"
+  | "canvas"
   | "spotify"
   | "hevy"
   | "audio";
@@ -96,6 +98,12 @@ const ALL_SECTIONS: SectionMeta[] = [
     description: "Manage connected calendar feeds",
     icon: <IoCalendarOutline />,
     group: "integrations",
+  },
+  {
+    id: "canvas",
+    label: "Canvas Calendar",
+    description: "Fetch tasks and assignments automatically via Canvas Calendar",
+    icon: <CanvasLmsIcon />,group: "integrations"
   },
   {
     id: "spotify",
