@@ -13,6 +13,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "./lib/tauriEnv";
 import SignInScreen from "./screens/SignInScreen";
 import CognitionWindowScreen from "./screens/CognitionWindowScreen";
+import TaskWindowScreen from "./screens/TaskWindowScreen";
+import { TASK_WINDOW_PREFIX } from "./lib/taskWindow";
 import { AnimatedPage } from "./components/layout/AnimatedPage";
 import SideBar from "./components/global/sidebar";
 import { RightPanel } from "./components/global/rightpanel/RightPanel";
@@ -52,12 +54,18 @@ import { relaunch } from '@tauri-apps/plugin-process';
 const isSignInWindow = isTauri() && getCurrentWindow().label === "sign-in";
 const isCognitionWindow =
   isTauri() && getCurrentWindow().label === "cognition";
+// Pop-out task windows. Outside Tauri (plain `bun run dev` in a browser) the
+// hash route alone opens the same screen, so it can be checked without the shell.
+const isTaskWindow = isTauri()
+  ? getCurrentWindow().label.startsWith(TASK_WINDOW_PREFIX)
+  : window.location.hash.startsWith("#/task/");
 // Lets App.css drop the opaque page background so the window can be see-through.
 if (isCognitionWindow) document.documentElement.dataset.window = "cognition";
 
 export default function App() {
   if (isSignInWindow) return <SignInScreen />;
   if (isCognitionWindow) return <CognitionWindowScreen />;
+  if (isTaskWindow) return <TaskWindowScreen />;
 
   const location = useLocation();
   const navigate = useNavigate();

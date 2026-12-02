@@ -54,6 +54,8 @@ type TasksState = {
   setTaskBlock: (taskId: string, block: string | undefined) => void;
   setTaskTags: (taskId: string, tags: string[] | undefined) => void;
   setTaskTitle: (taskId: string, title: string) => void;
+  /** Notes belong to the user on every kind, including imported feed tasks. */
+  setTaskNotes: (taskId: string, notes: string) => void;
   importIcsTasks: (
     payloads: ImportIcsTaskPayload[],
   ) => { imported: number; skipped: number };
@@ -327,6 +329,18 @@ export const useTasksStore = create<TasksState>()(
               t.id === taskId
                 ? { ...t, title: trimmed, updatedAt: new Date() }
                 : t,
+            ),
+          };
+        }),
+
+      setTaskNotes: (taskId, notes) =>
+        set((s) => {
+          const next = notes.trim() ? notes : undefined;
+          const existing = s.tasks.find((t) => t.id === taskId);
+          if (!existing || (existing.notes ?? undefined) === next) return s;
+          return {
+            tasks: s.tasks.map((t) =>
+              t.id === taskId ? { ...t, notes: next, updatedAt: new Date() } : t,
             ),
           };
         }),

@@ -19,6 +19,8 @@ import { recurrenceLabel } from "../../lib/taskRecurrenceLabel";
 import { useContextMenu } from "../../providers/ContextMenuProvider";
 import { usePopup } from "../../providers/PopupProvider";
 import { taskInfoPopupContent } from "./taskInfoPopupContent";
+import { openTaskWindow } from "../../lib/taskWindow";
+import { isTauri } from "../../lib/tauriEnv";
 import type { Task, TaskPriority } from "@/types";
 import { normalizeTaskTags } from "../../types/task";
 import { isIcsTask } from "../../lib/icsTasks";
@@ -80,6 +82,12 @@ export function TaskItem({
         onToggle,
         onEdit: onEditTask,
         onDelete,
+        onPopOut: isTauri()
+          ? () => {
+              closePopup();
+              void openTaskWindow(task.id, task.title);
+            }
+          : undefined,
       }),
     );
   };

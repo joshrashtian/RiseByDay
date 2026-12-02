@@ -16,6 +16,9 @@ export type PopupApi = {
   open: (content: ReactNode) => void;
   close: () => void;
   isOpen: boolean;
+  /** Full-screen mode for the current popup. Resets to false on every open/close. */
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
 };
 
 const PopupContext = createContext<PopupApi | null>(null);
@@ -42,18 +45,27 @@ export function usePopupOptional(): PopupApi | null {
 
 export default function PopupProvider({ children }: { children: ReactNode }) {
   const [content, setContent] = useState<ReactNode>(null);
+  const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const close = useCallback(() => setContent(null), []);
-  const open = useCallback((node: ReactNode) => setContent(node), []);
+  const close = useCallback(() => {
+    setContent(null);
+    setExpanded(false);
+  }, []);
+  const open = useCallback((node: ReactNode) => {
+    setContent(node);
+    setExpanded(false);
+  }, []);
 
   const api = useMemo(
     () => ({
       open,
       close,
       isOpen: content !== null,
+      expanded,
+      setExpanded,
     }),
-    [open, close, content],
+    [open, close, content, expanded],
   );
 
   useEffect(() => {
@@ -82,7 +94,11 @@ export default function PopupProvider({ children }: { children: ReactNode }) {
           <motion.div
             key="popup-root"
             role="presentation"
-            className="fixed inset-0 z-70 flex items-end justify-center sm:items-center sm:p-6"
+            className={`fixed inset-0 z-70 flex justify-center ${
+              expanded
+                ? "items-stretch p-3 pt-10 sm:p-4 sm:pt-10"
+                : "items-end sm:items-center sm:p-6"
+            }`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -102,14 +118,21 @@ export default function PopupProvider({ children }: { children: ReactNode }) {
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
-                drag
+                layout
+                drag={!expanded}
                 dragMomentum={false}
                 data-popup-dialog
-                className="relative z-10 flex max-h-[min(90dvh,calc(100dvh-2rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line/70 bg-surface/95 shadow-[0_-8px_48px_rgba(15,15,15,0.18)] ring-1 ring-line/5 backdrop-blur-xl dark:shadow-[0_-12px_56px_rgba(0,0,0,0.55)] sm:rounded-3xl sm:shadow-[0_24px_64px_rgba(15,15,15,0.2)]"
+                data-expanded={expanded || undefined}
+                className={`relative z-10 flex w-full flex-col ${
+                  expanded
+                    ? "h-full max-w-none rounded-3xl"
+                    : "max-h-[min(90dvh,calc(100dvh-2rem))] max-w-lg rounded-t-3xl sm:rounded-3xl"
+                } overflow-hidden border border-line/70 bg-surface/95 shadow-[0_-8px_48px_rgba(15,15,15,0.18)] ring-1 ring-line/5 backdrop-blur-xl dark:shadow-[0_-12px_56px_rgba(0,0,0,0.55)] sm:shadow-[0_24px_64px_rgba(15,15,15,0.2)]`}
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+                // Snap back from any drag offset when going full screen.
+                animate={expanded ? { opacity: 1, x: 0, y: 0 } : { opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.2, layout: { duration: 0.25, ease: [0.32, 0.72, 0, 1] } }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
