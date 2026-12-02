@@ -5,7 +5,6 @@ import {
   IoChevronBack,
   IoChevronForward,
   IoGrid,
-  IoFolderOutline,
   IoHelpCircleOutline,
   IoHomeOutline,
   IoHourglassOutline,
@@ -37,14 +36,11 @@ import {
 import { SidebarModeToggle } from "./sidebar/SidebarModeToggle";
 import { sidebarTokens } from "./sidebar/sidebarTokens";
 import { listen } from "@tauri-apps/api/event";
-import { PROJECTS_ENABLED } from "@/lib/featureFlags";
+import { SidebarProjectsList } from "./sidebar/SidebarProjectsList";
 
 const taskDefaultNavItems: SidebarNavItem[] = [
   { label: "Home", icon: <IoHomeOutline />, link: "/" },
   { label: "Tasks", icon: <IoListOutline />, link: "/tasks" },
-  ...(PROJECTS_ENABLED
-    ? [{ label: "Projects", icon: <IoFolderOutline />, link: "/projects" }]
-    : []),
   { label: "Calendar", icon: <IoCalendarOutline />, link: "/calendar" },
   { label: "Pomodoro", icon: <IoHourglassOutline />, link: "/pomodoro" },
 ];
@@ -429,7 +425,13 @@ const SideBar = ({
                 </Reorder.Group>
               </div>
 
-              <div className="flex-1" />
+              {sidebarMode === "tasks" ? (
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  <SidebarProjectsList showLabel={showLabel} />
+                </div>
+              ) : (
+                <div className="flex-1" />
+              )}
 
               {/* Utility icon bar */}
               <div

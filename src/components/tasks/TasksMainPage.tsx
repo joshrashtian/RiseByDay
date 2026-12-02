@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { TasksWorkspace } from "./TasksWorkspace";
 import { Link } from "react-router-dom";
-import { IoPricetagsOutline } from "react-icons/io5";
+import { IoFolderOpenOutline, IoPricetagsOutline } from "react-icons/io5";
 
 export function TasksMainPage() {
   return (
@@ -29,6 +29,14 @@ export function TasksMainPage() {
               </motion.span>
             ))}
           </motion.h1>
+          <div className="flex items-center gap-2">
+          <Link
+            to="/tasks/projects"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line/70  px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line/30 backdrop-blur-xl transition-colors hover:bg-surface/80"
+          >
+            <IoFolderOpenOutline className="h-3.5 w-3.5" aria-hidden />
+            Projects
+          </Link>
           <Link
             to="/tasks/categories"
             className="inline-flex items-center gap-1.5 rounded-full border border-line/70  px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line/30 backdrop-blur-xl transition-colors hover:bg-surface/80"
@@ -36,6 +44,7 @@ export function TasksMainPage() {
             <IoPricetagsOutline className="h-3.5 w-3.5" aria-hidden />
             Categories
           </Link>
+          </div>
         </div>
       </header>
       <TasksWorkspace

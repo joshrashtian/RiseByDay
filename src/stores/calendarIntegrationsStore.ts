@@ -10,6 +10,7 @@ import type {
   GoogleTokens,
 } from "@/types";
 import { parseCanvasFeed } from "@/lib/integrations/canvas/feed";
+import { syncCourseProjects } from "@/lib/integrations/canvas/courseProjects";
 
 import {
   buildAuthorizeUrl,
@@ -125,6 +126,10 @@ type CalendarIntegrationsState = {
    */
   canvasFeedUrl?: string;
   setCanvasFeedUrl: (url: string | undefined) => void;
+  /** Group Canvas assignments into one project per course. Off by default;
+   * turning it off hides course projects without deleting them. */
+  canvasCourseProjects: boolean;
+  setCanvasCourseProjects: (enabled: boolean) => void;
   /** ISO time of the last sync attempt, successful or not — the scheduler
    * paces itself off this so failures also wait before retrying. */
   canvasLastAttemptAt?: string;
@@ -374,6 +379,11 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
             canvasError: undefined,
           }),
 
+        canvasCourseProjects: false,
+        setCanvasCourseProjects: (enabled) => {
+          set({ canvasCourseProjects: enabled });
+          if (enabled) syncCourseProjects();
+        },
         isSyncingCanvas: false,
 
         syncCanvasFeed: async () => {
@@ -402,6 +412,7 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
 
             const { payloads } = parseCanvasFeed(text);
             const result = useTasksStore.getState().importCanvasTasks(payloads);
+            if (get().canvasCourseProjects) syncCourseProjects();
             set({
               canvasLastSyncedAt: new Date().toISOString(),
               canvasLastResult: result,
@@ -429,6 +440,7 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
         lastIcsImportAt: state.lastIcsImportAt,
         lastIcsImportCount: state.lastIcsImportCount,
         canvasFeedUrl: state.canvasFeedUrl,
+        canvasCourseProjects: state.canvasCourseProjects,
         canvasLastAttemptAt: state.canvasLastAttemptAt,
         canvasLastSyncedAt: state.canvasLastSyncedAt,
         canvasLastResult: state.canvasLastResult,

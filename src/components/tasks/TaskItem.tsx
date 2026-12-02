@@ -7,6 +7,8 @@ import {
   IoClose,
   IoCodeDownloadOutline,
   IoCopy,
+  IoFolderOpenOutline,
+  IoRemoveCircleOutline,
   IoOpen,
   IoPencil,
   IoRepeatOutline,
@@ -27,6 +29,55 @@ import { isIcsTask } from "../../lib/icsTasks";
 import { getSubtasks, subtaskProgress } from "../../lib/subtasks";
 import { useTasksStore } from "../../stores/tasksStore";
 import { SubtaskChecklist } from "./SubtaskChecklist";
+import { useProjectsStore } from "../../stores/projectsStore";
+import { activeProjects, visibleProjects } from "../../lib/projects";
+import { useCalendarIntegrationsStore } from "../../stores/calendarIntegrationsStore";
+import type { ContextMenuItem } from "../../providers/ContextMenuProvider";
+
+/** "Move to project" entries; subtasks follow their parent, so they get none. */
+function projectMenuItems(task: Task): ContextMenuItem[] {
+  if (task.parentId || isIcsTask(task)) return [];
+  const showCourses = useCalendarIntegrationsStore.getState().canvasCourseProjects;
+  const projects = activeProjects(
+    visibleProjects(useProjectsStore.getState().projects, showCourses),
+  ).filter(
+    (p) => p.id !== task.projectId,
+  );
+  if (projects.length === 0 && !task.projectId) return [];
+  const setTaskProject = useTasksStore.getState().setTaskProject;
+  return [
+    { id: "project-break", type: "break" },
+    {
+      id: "project-header",
+      type: "header",
+      icon: <IoFolderOpenOutline />,
+      header: "Move to project",
+    },
+    ...projects.slice(0, 8).map(
+      (p): ContextMenuItem => ({
+        id: `project-${p.id}`,
+        label: p.name,
+        icon: (
+          <span
+            className="inline-block h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: p.color ?? "#94a3b8" }}
+          />
+        ),
+        onSelect: () => setTaskProject(task.id, p.id),
+      }),
+    ),
+    ...(task.projectId
+      ? [
+          {
+            id: "project-remove",
+            label: "Remove from project",
+            icon: <IoRemoveCircleOutline />,
+            onSelect: () => setTaskProject(task.id, undefined),
+          } satisfies ContextMenuItem,
+        ]
+      : []),
+  ];
+}
 
 type Props = {
   task: Task;
@@ -174,6 +225,7 @@ export function TaskItem({
                     } as const,
                   ]
                 : []),
+              ...projectMenuItems(task),
             ],
             task.title,
           )

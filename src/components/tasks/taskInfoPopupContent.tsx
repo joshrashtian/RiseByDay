@@ -239,6 +239,8 @@ function TaskInfoPopup({
         {task.classLocation ? (
           <Field label="Location">{task.classLocation}</Field>
         ) : null}
+        {task.kind === "canvas-ics" &&
+          <Field label="Class">{task.metadata?.canvas?.course}</Field>}
         {task.classGrade ? (
           <Field label="Grade">{task.classGrade}</Field>
         ) : null}
@@ -258,11 +260,12 @@ function TaskInfoPopup({
         ) : null}
         {task.description ? (
           <div className="sm:col-span-2">
-            <Field label="Description">
+            <Field label={task.kind === "canvas-ics" ? "Assignment Information" : "Description"}>
               <DescriptionText text={task.description} />
             </Field>
           </div>
         ) : null}
+
         <div className="sm:col-span-2">
           <Field label="Notes">
             <textarea

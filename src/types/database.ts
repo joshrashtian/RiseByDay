@@ -105,8 +105,46 @@ export type TaskRow = {
   recurring_source_id: string | null;
   ics_uid: string | null;
   parent_id: string | null;
+  /** Null for personal tasks. Added by migration 1200. */
+  project_id: string | null;
   /** Soft-delete tombstone. Non-null rows are deletes to apply locally. */
   deleted_at: IsoTimestamp | null;
+};
+
+/** `projects.settings`. Free-form jsonb on the server; these are the keys the
+ * desktop app reads and writes. */
+export type ProjectSettingsJson = {
+  color?: string | null;
+  archived?: boolean | null;
+  /** JPEG data URL, ≤ ~150 KB (resized client-side). */
+  header_image?: string | null;
+  canvas_course_id?: string | null;
+  [key: string]: Json | undefined;
+};
+
+export type ProjectPrivacyEnum = "open" | "invite" | "closed";
+export type ProjectRoleEnum = "owner" | "editor" | "viewer";
+
+export type ProjectRow = {
+  id: string;
+  owner_id: string;
+  name: string;
+  privacy: ProjectPrivacyEnum;
+  settings: ProjectSettingsJson;
+  extensions: { [key: string]: Json | undefined };
+  deadline: IsoTimestamp | null;
+  created_at: IsoTimestamp;
+  /** Server-owned: a trigger stamps it on every update. */
+  updated_at: IsoTimestamp;
+  deleted_at: IsoTimestamp | null;
+};
+
+export type ProjectMemberRow = {
+  project_id: string;
+  user_id: string;
+  role: ProjectRoleEnum;
+  invited_by: string | null;
+  created_at: IsoTimestamp;
 };
 
 export type UserBlockRow = {
@@ -223,6 +261,16 @@ export type TaskInsert = Defaulted<
   Exclude<keyof TaskRow, "id">
 > & { id: string };
 
+export type ProjectInsert = Defaulted<
+  ProjectRow,
+  Exclude<keyof ProjectRow, "id">
+> & { id: string };
+
+export type ProjectMemberInsert = Defaulted<
+  ProjectMemberRow,
+  "role" | "invited_by" | "created_at"
+>;
+
 export type UserBlockInsert = Defaulted<
   UserBlockRow,
   "id" | "user_id" | "color" | "icon" | "sort_order" | "created_at" | "updated_at"
@@ -280,6 +328,8 @@ export type Database = {
     Tables: {
       profiles: TableDef<ProfileRow, ProfileInsert>;
       tasks: TableDef<TaskRow, TaskInsert>;
+      projects: TableDef<ProjectRow, ProjectInsert>;
+      project_members: TableDef<ProjectMemberRow, ProjectMemberInsert>;
       user_blocks: TableDef<UserBlockRow, UserBlockInsert>;
       user_categories: TableDef<UserCategoryRow, UserCategoryInsert>;
       custom_sounds: TableDef<CustomSoundRow, CustomSoundInsert>;
@@ -301,6 +351,8 @@ export type Database = {
       task_kind: TaskKindEnum;
       task_priority: TaskPriorityEnum;
       calendar_provider: CalendarProviderEnum;
+      project_privacy: ProjectPrivacyEnum;
+      project_role: ProjectRoleEnum;
     };
     CompositeTypes: Record<string, never>;
   };

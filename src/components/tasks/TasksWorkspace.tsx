@@ -39,6 +39,8 @@ type Props = {
   composerLayout?: "inline" | "bottomChat" | "none";
   initialCategoryFilter?: string;
   lockCategoryFilter?: boolean;
+  /** Show only this project's tasks. */
+  projectId?: string;
 };
 
 function taskMatchesSearch(task: Task, query: string): boolean {
@@ -98,6 +100,7 @@ export function TasksWorkspace({
   composerLayout = "inline",
   initialCategoryFilter,
   lockCategoryFilter = false,
+  projectId,
 }: Props) {
   const { tasks, addTask, toggleTask, removeTask, setTaskTags, updateTask } =
     useTasksStore(
@@ -147,8 +150,14 @@ export function TasksWorkspace({
 
   // Subtasks render inside their parent's row, not as rows of their own.
   const userTasks = useMemo(
-    () => tasks.filter((task) => !isIcsTask(task) && !isSubtask(task)),
-    [tasks],
+    () =>
+      tasks.filter(
+        (task) =>
+          !isIcsTask(task) &&
+          !isSubtask(task) &&
+          (!projectId || task.projectId === projectId),
+      ),
+    [tasks, projectId],
   );
 
   const blocks = useMemo(() => collectTaskBlocks(userTasks), [userTasks]);
@@ -330,7 +339,7 @@ export function TasksWorkspace({
                   >
                     <header className="mb-3 flex items-center justify-between px-1">
                       <h3 className="text-sm font-semibold tracking-wide text-ink">
-                        All tasks
+                        {projectId ? "Project tasks" : "All tasks"}
                       </h3>
                       <span className="rounded-full bg-zinc-500/15 px-2 py-0.5 text-xs font-semibold text-muted">
                         {(() => {
@@ -353,7 +362,9 @@ export function TasksWorkspace({
                       />
                     ) : (
                       <p className="px-1 py-6 text-center text-sm text-muted">
-                        No tasks match your filters.
+                        {projectId && userTasks.length === 0
+                          ? "Nothing in this project yet. Add tasks with the bar below, or right-click any task → Move to project."
+                          : "No tasks match your filters."}
                       </p>
                     )}
                   </section>

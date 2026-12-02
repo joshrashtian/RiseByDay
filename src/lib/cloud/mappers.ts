@@ -17,6 +17,7 @@ import type {
   CategoryConfig,
   ConnectedCalendar,
   ManualWeatherCoords,
+  Project,
   Task,
   TaskRecurrence,
 } from "@/types";
@@ -24,6 +25,8 @@ import type {
   CalendarSourceInsert,
   CalendarSourceRow,
   IsoTimestamp,
+  ProjectInsert,
+  ProjectRow,
   SidebarSettingsJson,
   TaskRecurrenceJson,
   TaskRow,
@@ -102,6 +105,7 @@ export function taskToRow(task: Task, userId: string): TaskRow {
     recurring_source_id: task.recurringSourceId ?? null,
     ics_uid: task.icsUid ?? null,
     parent_id: task.parentId ?? null,
+    project_id: task.projectId ?? null,
     deleted_at: null,
   };
 }
@@ -163,12 +167,61 @@ export function rowToTask(row: TaskRow): Task {
       : {}),
     ...(row.ics_uid ? { icsUid: row.ics_uid } : {}),
     ...(row.parent_id ? { parentId: row.parent_id } : {}),
+    ...(row.project_id ? { projectId: row.project_id } : {}),
   };
 }
 
 /** Maps a full result set, skipping tombstones. */
 export function rowsToTasks(rows: TaskRow[]): Task[] {
   return rows.filter((row) => !row.deleted_at).map(rowToTask);
+}
+
+// ── Projects ──────────────────────────────────────────────────────────────
+
+export function rowToProject(row: ProjectRow): Project {
+  const deadline = fromIso(row.deadline);
+  const color = row.settings?.color;
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: fromIso(row.created_at) ?? new Date(0),
+    updatedAt: fromIso(row.updated_at) ?? new Date(0),
+    ...(typeof color === "string" && color ? { color } : {}),
+    ...(deadline ? { deadline } : {}),
+    ...(row.settings?.archived ? { archived: true } : {}),
+    ...(typeof row.settings?.canvas_course_id === "string" && row.settings.canvas_course_id
+      ? { courseId: row.settings.canvas_course_id }
+      : {}),
+    ...(typeof row.settings?.header_image === "string" && row.settings.header_image
+      ? { headerImage: row.settings.header_image }
+      : {}),
+  };
+}
+
+/**
+ * The upsert for a local project. `previousSettings` is the row's settings as
+ * last pulled, so keys another client wrote (a `style`, say) survive.
+ * `owner_id` and `privacy` are left to their defaults: only the owner can
+ * update a project, and a new one starts invite-only.
+ */
+export function projectToInsert(
+  project: Project,
+  previousSettings: ProjectRow["settings"] = {},
+): ProjectInsert {
+  return {
+    id: project.id,
+    name: project.name,
+    settings: {
+      ...previousSettings,
+      color: project.color ?? null,
+      archived: project.archived ?? false,
+      header_image: project.headerImage ?? null,
+      canvas_course_id: project.courseId ?? null,
+    },
+    deadline: toIso(project.deadline),
+    created_at: project.createdAt.toISOString(),
+    deleted_at: null,
+  };
 }
 
 // ── Blocks ────────────────────────────────────────────────────────────────

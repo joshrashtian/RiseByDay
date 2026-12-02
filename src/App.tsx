@@ -24,11 +24,10 @@ import TasksScreen from "./screens/TasksScreen";
 import CalendarScreen from "./screens/CalendarScreen";
 import AppsScreen from "./screens/AppsScreen";
 import SpotifyScreen from "./screens/integrations/SpotifyScreen";
-import { PROJECTS_ENABLED, SPOTIFY_ENABLED } from "./lib/featureFlags";
+import { SPOTIFY_ENABLED } from "./lib/featureFlags";
 import ToolkitScreen from "./screens/ToolkitScreen";
 import ToolkitWindowScreen from "./screens/ToolkitWindowScreen";
 import PomodoroScreen from "./screens/pomodoro/PomodoroScreen";
-import ProjectsScreen from "./screens/ProjectsScreen";
 import CognitionBar from "./ui/CognitionBar";
 import { TaskDragGhost } from "./components/global/TaskDragGhost";
 import { TopBreadcrumbBar } from "./components/global/TopBreadcrumbBar";
@@ -176,16 +175,6 @@ export default function App() {
                 </AnimatedPage>
               }
             />
-            {PROJECTS_ENABLED && (
-              <Route
-                path="/projects/*"
-                element={
-                  <AnimatedPage>
-                    <ProjectsScreen />
-                  </AnimatedPage>
-                }
-              />
-            )}
             <Route
               path="/calendar/*"
               element={

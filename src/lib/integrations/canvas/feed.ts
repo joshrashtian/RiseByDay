@@ -72,10 +72,19 @@ export function splitCanvasTitle(raw: string): { title: string; course?: string 
   return { title, ...(course ? { course } : {}) };
 }
 
-/** `https://school.instructure.com/courses/12345/assignments/678` → `"12345"`. */
+/**
+ * The Canvas course id in an assignment link. Handles both shapes:
+ * - `https://school.instructure.com/courses/12345/assignments/678`
+ * - `https://school.instructure.com/calendar?include_contexts=course_12345#assignment_678`
+ *   (what calendar feeds actually use)
+ */
 export function courseIdFromUrl(url: string): string | undefined {
   try {
-    return new URL(url).pathname.match(/\/courses\/(\d+)(?:\/|$)/)?.[1];
+    const parsed = new URL(url);
+    const fromPath = parsed.pathname.match(/\/courses\/(\d+)(?:\/|$)/)?.[1];
+    if (fromPath) return fromPath;
+    const contexts = parsed.searchParams.get("include_contexts") ?? "";
+    return contexts.match(/(?:^|,)course_(\d+)(?:,|$)/)?.[1];
   } catch {
     return undefined;
   }

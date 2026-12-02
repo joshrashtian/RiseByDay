@@ -28,6 +28,11 @@ const CanvasSettings = () => {
     (s) => s.tasks.filter((t) => t.kind === "canvas-ics").length,
   );
   const removeAllCanvasTasks = useTasksStore((s) => s.removeAllCanvasTasks);
+  const courseProjects = useCalendarIntegrationsStore((s) => s.canvasCourseProjects);
+  const setCourseProjects = useCalendarIntegrationsStore(
+    (s) => s.setCanvasCourseProjects,
+  );
+  const courseToggleId = useId();
   const now = useNow(10_000);
 
   const [draft, setDraft] = useState("");
@@ -188,6 +193,35 @@ const CanvasSettings = () => {
               </Button>
             </div>
           ) : null}
+
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-line bg-surface px-3 py-3">
+            <div className="min-w-0">
+              <p id={courseToggleId} className="text-sm font-medium text-ink">
+                Course projects
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Group assignments into one project per course, with progress and
+                a Courses section on the Projects page. Turning this off hides
+                course projects; nothing is deleted.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={courseProjects}
+              aria-labelledby={courseToggleId}
+              onClick={() => setCourseProjects(!courseProjects)}
+              className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors ${
+                courseProjects ? "bg-accent" : "bg-line-strong"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  courseProjects ? "translate-x-4.5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </div>
 
           <p className="text-xs text-muted">
             Checks for changes when the app opens and every 5 hours. Due dates

@@ -20,12 +20,6 @@ export const GOOGLE_CALENDAR_ENABLED =
   import.meta.env.VITE_ENABLE_GOOGLE_CALENDAR === "true";
 
 /**
- * Projects screen. Still a stub, so its route and sidebar item are hidden
- * unless `VITE_ENABLE_PROJECTS=true`.
- */
-export const PROJECTS_ENABLED = import.meta.env.VITE_ENABLE_PROJECTS === "true";
-
-/**
  * Full-screen Rive animation played when switching between Current Block and
  * All Day. Off unless `VITE_ENABLE_DAY_TRANSITION=true`.
  */

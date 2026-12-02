@@ -39,6 +39,8 @@ import {
 } from "./commandbar/categoryHelpers";
 import { CategoryPicker } from "./commandbar/CategoryPicker";
 import { isCalendarGridPath } from "../../lib/calendarRoutes";
+import { projectIdFromPath } from "../../lib/projects";
+import { useProjectsStore } from "../../stores/projectsStore";
 import { segmentTaskInput, type TaskTokenKind } from "../../lib/taskTokenSegments";
 
 const TOKEN_HINT_KEYS = new Set([
@@ -346,8 +348,16 @@ export function TaskCalendarCommandBar({
     const minuteOfDay =
       blockMinuteSource.getHours() * 60 + blockMinuteSource.getMinutes();
     const autoBlockName = getActiveBlockNameAt(minuteOfDay);
+    // On a project page, new tasks go into that project.
+    const routeProjectId = projectIdFromPath(location.pathname);
+    const projectId =
+      routeProjectId &&
+      useProjectsStore.getState().projects.some((p) => p.id === routeProjectId)
+        ? routeProjectId
+        : undefined;
 
     addTask({
+      ...(projectId ? { projectId } : {}),
       title: parsed.title.trim(),
       ...(parsed.priority ? { priority: parsed.priority } : {}),
       ...(parsed.critical ? { critical: true } : {}),

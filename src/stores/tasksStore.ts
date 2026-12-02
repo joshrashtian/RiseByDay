@@ -51,6 +51,10 @@ type TasksState = {
   duplicateTask: (id: string) => void;
   setTaskCategory: (taskId: string, category: string | undefined) => void;
   removeCategoryFromAllTasks: (categoryName: string) => void;
+  /** Moves a task (and its subtasks) into a project, or out with undefined. */
+  setTaskProject: (taskId: string, projectId: string | undefined) => void;
+  /** Detaches every task from a project that was deleted. */
+  clearProjectFromTasks: (projectId: string) => void;
   setTaskBlock: (taskId: string, block: string | undefined) => void;
   setTaskTags: (taskId: string, tags: string[] | undefined) => void;
   setTaskTitle: (taskId: string, title: string) => void;
@@ -185,6 +189,9 @@ function reviveTask(raw: Record<string, unknown>): Task {
   const parentIdRaw = (raw as Record<string, unknown>).parentId;
   const parentId =
     typeof parentIdRaw === "string" && parentIdRaw ? parentIdRaw : undefined;
+  const projectIdRaw = (raw as Record<string, unknown>).projectId;
+  const projectId =
+    typeof projectIdRaw === "string" && projectIdRaw ? projectIdRaw : undefined;
 
   const task: Task = {
     ...(rest as Omit<
@@ -220,7 +227,9 @@ function reviveTask(raw: Record<string, unknown>): Task {
     ...(recurrence ? { recurrence } : {}),
     ...(icsUid ? { icsUid } : {}),
     ...(parentId ? { parentId } : {}),
+    ...(projectId ? { projectId } : {}),
   };
+  if (!projectId) delete task.projectId;
   return task;
 }
 
@@ -270,6 +279,37 @@ export const useTasksStore = create<TasksState>()(
               : t,
           ),
         };
+        }),
+
+      setTaskProject: (taskId, projectId) =>
+        set((s) => {
+          const task = s.tasks.find((t) => t.id === taskId);
+          if (!task || isIcsTask(task) || task.parentId) return s;
+          if (task.projectId === projectId) return s;
+          const affected = new Set([taskId, ...collectDescendantIds(s.tasks, taskId)]);
+          const now = new Date();
+          return {
+            tasks: s.tasks.map((t) => {
+              if (!affected.has(t.id)) return t;
+              const { projectId: _old, ...rest } = t;
+              return projectId
+                ? { ...rest, projectId, updatedAt: now }
+                : { ...rest, updatedAt: now };
+            }),
+          };
+        }),
+
+      clearProjectFromTasks: (projectId) =>
+        set((s) => {
+          if (!s.tasks.some((t) => t.projectId === projectId)) return s;
+          const now = new Date();
+          return {
+            tasks: s.tasks.map((t) => {
+              if (t.projectId !== projectId) return t;
+              const { projectId: _old, ...rest } = t;
+              return { ...rest, updatedAt: now };
+            }),
+          };
         }),
 
       removeCategoryFromAllTasks: (categoryName) =>
@@ -410,6 +450,7 @@ export const useTasksStore = create<TasksState>()(
               ...(classGrade ? { classGrade } : {}),
               ...(tags ? { tags } : {}),
               ...(recurrence ? { recurrence } : {}),
+              ...(payload.projectId ? { projectId: payload.projectId } : {}),
             },
           ],
         }));
@@ -436,6 +477,7 @@ export const useTasksStore = create<TasksState>()(
               createdAt: now,
               updatedAt: now,
               parentId,
+              ...(parent.projectId ? { projectId: parent.projectId } : {}),
             },
           ],
         }));

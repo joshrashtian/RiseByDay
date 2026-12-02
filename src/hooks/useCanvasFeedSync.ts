@@ -3,6 +3,7 @@ import {
   CANVAS_FATAL_ERRORS,
   useCalendarIntegrationsStore,
 } from "@/stores/calendarIntegrationsStore";
+import { syncCourseProjects } from "@/lib/integrations/canvas/courseProjects";
 
 /**
  * Keeps `canvas-ics` tasks in step with the Canvas calendar feed. Enabled
@@ -23,6 +24,13 @@ const CHECK_INTERVAL_MS = 60 * 60_000;
 
 export function useCanvasFeedSync(): void {
   const feedUrl = useCalendarIntegrationsStore((s) => s.canvasFeedUrl);
+  const courseProjects = useCalendarIntegrationsStore((s) => s.canvasCourseProjects);
+
+  // Files already-imported assignments on launch, without waiting for the
+  // next feed download (which may be hours away).
+  useEffect(() => {
+    if (courseProjects) syncCourseProjects();
+  }, [courseProjects]);
 
   useEffect(() => {
     if (!feedUrl) return;

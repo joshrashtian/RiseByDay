@@ -69,6 +69,9 @@ export type Task = {
    * a write to one row, matching `tasks.parent_id` column-for-column.
    */
   parentId?: string;
+  /** The project this task lives in (`tasks.project_id`). Subtasks carry
+   * their parent's project so project members can see them too. */
+  projectId?: string;
 };
 
 export type ImportIcsTaskPayload = {
@@ -113,6 +116,7 @@ export type AddTaskPayload = {
   classGrade?: string;
   tags?: string[];
   recurrence?: TaskRecurrence;
+  projectId?: string;
 };
 
 export type UpdateTaskPayload = {
@@ -131,6 +135,31 @@ export type UpdateTaskPayload = {
   classGrade?: string;
   tags?: string[];
   recurrence?: TaskRecurrence;
+};
+
+// ── Projects ──────────────────────────────────────────────────────────────
+
+/**
+ * A goal with an end, grouping the tasks that get you there. Unlike a
+ * category (an ongoing area like "School"), a project shows progress and can
+ * be finished. Mirrors `public.projects`; `color` and `archived` live in its
+ * `settings` jsonb.
+ */
+export type Project = {
+  id: string;
+  name: string;
+  color?: string;
+  /** Cover image as a JPEG data URL, already cropped to the banner's 5:2. */
+  headerImage?: string;
+  deadline?: Date;
+  /** Finished or shelved: hidden from the sidebar, kept on the overview. */
+  archived?: boolean;
+  /** Set on course projects: the Canvas course id its assignments carry in
+   * `metadata.canvas.courseId`. Created by the Canvas sync when course
+   * projects are turned on. */
+  courseId?: string;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 // ── Blocks ────────────────────────────────────────────────────────────────
