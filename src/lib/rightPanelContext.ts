@@ -35,7 +35,6 @@ const ROUTE_RULES: RouteRule[] = [
   { path: "/pomodoro", descriptor: { id: "pomodoro", label: "Pomodoro" } },
   { path: "/spotify", descriptor: { id: "spotify", label: "Spotify" } },
   { path: "/toolkit", descriptor: { id: "toolkit", label: "Toolbox" } },
-  { path: "/apps", descriptor: { id: "generic", label: "Apps" } },
   { path: "/social", descriptor: { id: "generic", label: "Social" } },
 ];
 

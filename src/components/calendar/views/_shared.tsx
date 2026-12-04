@@ -1,12 +1,11 @@
-import { useState, type MouseEvent as ReactMouseEvent } from "react";
+import { type MouseEvent as ReactMouseEvent } from "react";
 import { IoCheckmarkDone, IoEllipseOutline } from "react-icons/io5";
 import { renderCategoryIcon } from "../../../lib/categoryIcons";
-import { getTaskKindVisual } from "../../../lib/taskKinds";
 import { resolveTaskCardVisual } from "../../../lib/taskCategories";
 import { formatTaskDue } from "../../../lib/taskDates";
 import { useContextMenu } from "../../../providers/ContextMenuProvider";
 import type { CalendarTaskRow, Task } from "@/types";
-import BottomSheet from "../../../ui/BottomSheet";
+import { useTaskInfoPopup } from "../../tasks/useTaskInfoPopup";
 
 export const completedCheckeredStyle = {
   backgroundImage: "none",
@@ -30,19 +29,17 @@ export function TaskDueList({
   onDuplicateTask,
   compact,
 }: TaskListProps) {
-  const [bottomSheetOpen, setBottomSheetOpen] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const { openMenu } = useContextMenu();
+
+  const openTaskInfo = useTaskInfoPopup();
 
   const openTask = (task: Task, e: ReactMouseEvent) => {
     e.stopPropagation();
-    setSelectedTask(task);
-    setBottomSheetOpen(true);
-  };
-
-  const closeSheet = () => {
-    setBottomSheetOpen(false);
-    setSelectedTask(null);
+    openTaskInfo(task, {
+      onToggle: () => onToggle(task.id),
+      onEdit: onEditTask ? () => onEditTask(task) : undefined,
+      onDelete: onDeleteTask ? () => onDeleteTask(task.id) : undefined,
+    });
   };
 
   if (items.length === 0) {
@@ -280,63 +277,6 @@ export function TaskDueList({
           })}
         </ul>
       )}
-      <BottomSheet
-        open={bottomSheetOpen}
-        onClose={closeSheet}
-        defaultSnap="full"
-        title={selectedTask?.title ?? "Task"}
-      >
-        {selectedTask ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-muted">
-              {selectedTask.done ? "Completed" : "Open"} · Due{" "}
-              {selectedTask.dueDate
-                ? formatTaskDue(selectedTask.dueDate)
-                : "not set"}
-            </p>
-            {selectedTask.description ? (
-              <p className="text-sm leading-relaxed">
-                {selectedTask.description}
-              </p>
-            ) : null}
-            <div className="flex flex-col gap-1 text-sm text-muted">
-              {selectedTask.priority ? (
-                <p>Priority: {selectedTask.priority}</p>
-              ) : null}
-              <p>Type: {getTaskKindVisual(selectedTask.kind).label}</p>
-              {selectedTask.block ? <p>Block: {selectedTask.block}</p> : null}
-              {selectedTask.category ? (
-                <p>Category: {selectedTask.category}</p>
-              ) : null}
-              {selectedTask.tags?.length ? (
-                <p>Tags: {selectedTask.tags.join(", ")}</p>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onToggle(selectedTask.id);
-                closeSheet();
-              }}
-              className="mt-1 rounded-xl border border-line bg-sunken px-4 py-2.5 text-sm font-semibold text-ink hover:bg-sunken"
-            >
-              Toggle done
-            </button>
-            {onEditTask ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onEditTask(selectedTask);
-                  closeSheet();
-                }}
-                className="rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink"
-              >
-                Edit
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </BottomSheet>
     </>
   );
 }

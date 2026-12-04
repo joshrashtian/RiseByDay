@@ -11,6 +11,7 @@ import { SpotifySection } from "./settings/SpotifySection";
 import { HevySection } from "./settings/HevySection";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import HomeSection from "./settings/HomeSection";
+import { IntegrationsSection } from "./settings/IntegrationsSection";
 import { SettingsProvider, useSettings } from "@/providers/SettingsProvider";
 import {
   DEFAULT_SECTION,
@@ -21,9 +22,15 @@ import type { SettingsSection } from "./settings/sections";
 import CalendarSettings from "./settings/CalendarSettings";
 import CanvasSettings from "./settings/CanvasSection";
 
-export const SettingsScreen = ({ modal = false }: { modal?: boolean }) => {
+export const SettingsScreen = ({
+  modal = false,
+  initialSection = DEFAULT_SECTION,
+}: {
+  modal?: boolean;
+  initialSection?: SettingsSection;
+}) => {
   return (
-    <SettingsProvider initialPage={DEFAULT_SECTION}>
+    <SettingsProvider initialPage={initialSection}>
       <SettingsScreenContent modal={modal} />
     </SettingsProvider>
   );
@@ -46,6 +53,7 @@ const SettingsScreenContent = ({ modal = false }: { modal?: boolean }) => {
     weather: () => <WeatherSection />,
     categories: () => <CategoriesSection />,
     profile: () => <ProfileSection />,
+    integrations: () => <IntegrationsSection />,
     "connected-calendars": () => <ConnectedCalendarsSection />,
     spotify: () => <SpotifySection />,
     canvas: () => <CanvasSettings />,

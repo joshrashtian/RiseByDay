@@ -30,7 +30,12 @@ import { getSubtasks, subtaskProgress } from "../../lib/subtasks";
 import { useTasksStore } from "../../stores/tasksStore";
 import { SubtaskChecklist } from "./SubtaskChecklist";
 import { useProjectsStore } from "../../stores/projectsStore";
-import { activeProjects, visibleProjects } from "../../lib/projects";
+import {
+  activeProjects,
+  canEditProjectTasks,
+  isOthersTask,
+  visibleProjects,
+} from "../../lib/projects";
 import { useCalendarIntegrationsStore } from "../../stores/calendarIntegrationsStore";
 import type { ContextMenuItem } from "../../providers/ContextMenuProvider";
 
@@ -38,10 +43,17 @@ import type { ContextMenuItem } from "../../providers/ContextMenuProvider";
 function projectMenuItems(task: Task): ContextMenuItem[] {
   if (task.parentId || isIcsTask(task)) return [];
   const showCourses = useCalendarIntegrationsStore.getState().canvasCourseProjects;
+  const allProjects = useProjectsStore.getState().projects;
+  // A task in a view-only project can't be moved out of it either.
+  const current = allProjects.find((p) => p.id === task.projectId);
+  if (current && !canEditProjectTasks(current)) return [];
+  // A collaborator's task can't become this user's personal task, and moving
+  // it between shared projects would surprise its owner: leave it where it is.
+  if (isOthersTask(task, useTasksStore.getState().syncedUserId)) return [];
   const projects = activeProjects(
-    visibleProjects(useProjectsStore.getState().projects, showCourses),
+    visibleProjects(allProjects, showCourses),
   ).filter(
-    (p) => p.id !== task.projectId,
+    (p) => p.id !== task.projectId && canEditProjectTasks(p),
   );
   if (projects.length === 0 && !task.projectId) return [];
   const setTaskProject = useTasksStore.getState().setTaskProject;
@@ -97,6 +109,16 @@ function priorityChipClass(p: TaskPriority) {
   if (p === "medium")
     return "bg-amber-500/15 text-amber-900 ring-amber-500/25 dark:text-amber-100";
   return "bg-slate-500/12 text-slate-800 ring-slate-500/20";
+}
+
+function priorityCheckboxClass(p: TaskPriority | undefined) {
+  if (p === "high")
+    return "border-rose-500/70 group-hover:border-rose-500 dark:border-rose-400/70 group-hover:dark:border-rose-400";
+  if (p === "medium")
+    return "border-amber-500/70 group-hover:border-amber-500 dark:border-amber-400/70 group-hover:dark:border-amber-400";
+  if (p === "low")
+    return "border-sky-500/60 group-hover:border-sky-500 dark:border-sky-400/60 group-hover:dark:border-sky-400";
+  return "border-black/40 dark:border-zinc-200/50 group-hover:dark:border-zinc-200/80 group-hover:border-zinc-500/55";
 }
 
 export function TaskItem({
@@ -239,18 +261,18 @@ export function TaskItem({
             onToggle();
           }
         }}
-        className="group relative cursor-pointer overflow-hidden rounded-xl  px-4 py-3.5 outline-none backdrop-blur-xl backdrop-saturate-150 ring-1 ring-line/30 transition-shadow focus-visible:ring-2 focus-visible:ring-line-strong/50 active:scale-[0.99]"
+        className="group relative cursor-pointer overflow-hidden  px-4 py-3.5 outline-none backdrop-blur-xl backdrop-saturate-150 ring-1 ring-line/30 transition-shadow focus-visible:ring-2 focus-visible:ring-line-strong/50 active:scale-[0.99]"
       >
         <div
-          className="pointer-events-none absolute inset-0 rounded-2xl  dark:bg-zinc-800 bg-linear-to-br from-surface/70 via-surface/15 to-transparent opacity-80"
+          className="pointer-events-none absolute inset-0  dark:bg-zinc-800 to-transparent opacity-80"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute dark:bg-slate-800 bg-slate-100 -inset-px rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          className="pointer-events-none absolute dark:bg-slate-800 bg-slate-100/40 -inset-px  opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           aria-hidden
         />
-        <div className="relative flex min-w-0 flex-col gap-2">
-          <div className="flex min-w-0 items-center gap-3.5">
+        <div className="relative flex min-w-0 flex-col  justify-center gap-1">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={(e) => {
@@ -260,7 +282,7 @@ export function TaskItem({
               className={`flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors ${
                 isDone
                   ? "border-emerald-500/60 bg-emerald-500/25 text-emerald-800"
-                  : "border-black/40 bg-surface/80 dark:border-zinc-200/50 group-hover:dark:border-zinc-200/80 group-hover:border-zinc-500/55"
+                  : priorityCheckboxClass(task.priority)
               }`}
               aria-label={isDone ? "Mark not done" : "Mark done"}
               aria-pressed={isDone}
@@ -291,7 +313,7 @@ export function TaskItem({
             </span>
           </div>
           <div
-            className="flex min-w-0 flex-wrap items-center gap-2 pl-8 text-xs font-medium text-muted"
+            className="flex min-w-0 flex-wrap items-center pl-8 text-xs font-medium text-muted"
             onClick={(e) => e.stopPropagation()}
           >
             {task.block ? (

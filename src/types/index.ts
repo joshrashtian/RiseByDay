@@ -72,6 +72,11 @@ export type Task = {
   /** The project this task lives in (`tasks.project_id`). Subtasks carry
    * their parent's project so project members can see them too. */
   projectId?: string;
+  /** Who created it (`tasks.user_id`). Set on tasks that came from the
+   * server; absent on tasks created here and not pulled back yet, which are
+   * always this user's. Anyone else's id means a collaborator's task in a
+   * shared project. */
+  createdBy?: string;
 };
 
 export type ImportIcsTaskPayload = {
@@ -145,6 +150,9 @@ export type UpdateTaskPayload = {
  * be finished. Mirrors `public.projects`; `color` and `archived` live in its
  * `settings` jsonb.
  */
+/** Your access to a shared project. Mirrors `public.project_role`. */
+export type ProjectRole = "owner" | "editor" | "viewer";
+
 export type Project = {
   id: string;
   name: string;
@@ -158,6 +166,9 @@ export type Project = {
    * `metadata.canvas.courseId`. Created by the Canvas sync when course
    * projects are turned on. */
   courseId?: string;
+  /** This user's role, from `project_members`. Absent on projects that have
+   * never synced, which are always the user's own (treat as owner). */
+  role?: ProjectRole;
   createdAt: Date;
   updatedAt: Date;
 };

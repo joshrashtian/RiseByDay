@@ -1,6 +1,6 @@
 // Pure project helpers: no React, no stores.
 
-import type { Project, Task } from "@/types";
+import type { Project, ProjectRole, Task } from "@/types";
 
 export const PROJECTS_BASE_PATH = "/tasks/projects";
 
@@ -83,4 +83,38 @@ export function isCourseProject(project: Pick<Project, "courseId">): boolean {
 /** Drops course projects while the Canvas "course projects" setting is off. */
 export function visibleProjects(projects: Project[], showCourses: boolean): Project[] {
   return showCourses ? projects : projects.filter((p) => !p.courseId);
+}
+
+// ── Roles ─────────────────────────────────────────────────────────────────
+// The server enforces these through RLS; the client checks them first so an
+// edit the server would reject never gets made locally (a rejected row would
+// otherwise fail the whole sync batch on every retry).
+
+/** Projects that have never synced carry no role and are the user's own. */
+export function projectRole(project: Pick<Project, "role">): ProjectRole {
+  return project.role ?? "owner";
+}
+
+/** Rename, recolor, archive, set a deadline, delete: owner only. */
+export function canManageProject(project: Pick<Project, "role">): boolean {
+  return projectRole(project) === "owner";
+}
+
+/** Add, edit or move tasks in or out of the project: owners and editors. */
+export function canEditProjectTasks(project: Pick<Project, "role">): boolean {
+  return projectRole(project) !== "viewer";
+}
+
+export const PROJECT_ROLE_LABEL: Record<ProjectRole, string> = {
+  owner: "Owner",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
+/** A collaborator's task: created by someone else in a shared project. */
+export function isOthersTask(
+  task: Pick<Task, "createdBy">,
+  userId: string | null | undefined,
+): boolean {
+  return Boolean(task.createdBy && userId && task.createdBy !== userId);
 }

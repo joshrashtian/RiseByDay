@@ -10,6 +10,7 @@
 // course on the next sync.
 
 import { useProjectsStore } from "@/stores/projectsStore";
+import { withoutUndo } from "@/stores/undoStore";
 import { useTasksStore } from "@/stores/tasksStore";
 import type { Task } from "@/types";
 import { courseIdFromUrl } from "./feed";
@@ -93,7 +94,8 @@ export function syncCourseProjects(): { created: number; placed: number } {
     if (!projectId) continue;
     for (const taskId of course.taskIds) {
       if (byId.get(taskId)?.projectId) continue;
-      setTaskProject(taskId, projectId);
+      // Done by the Canvas sync, not the user: not an undo step.
+      withoutUndo(() => setTaskProject(taskId, projectId));
       placed += 1;
     }
   }

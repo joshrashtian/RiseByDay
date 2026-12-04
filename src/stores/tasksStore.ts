@@ -20,6 +20,7 @@ import { advanceRecurrenceDate } from "../lib/taskDates";
 import { isIcsTask } from "../lib/icsTasks";
 import { playTaskSound } from "../lib/taskClickSounds";
 import { collectDescendantIds } from "../lib/subtasks";
+import { isOthersTask } from "../lib/projects";
 
 import { migrateLocalStorageKey } from "@/lib/storageMigration";
 
@@ -37,6 +38,10 @@ type TasksState = {
   pendingCreateIds: string[];
   /** ISO timestamp of the last successful Supabase pull. */
   lastPulledAt: string | null;
+  /** Per shared project: the newest `server_updated_at` pulled from it. A
+   * project with no entry is pulled in full, so joining one fetches its
+   * existing tasks. */
+  sharedCursors: Record<string, string>;
   /** Account the local tasks and sync cursors belong to; null until the first
    * sync (or for data persisted before this was tracked). */
   syncedUserId: string | null;
@@ -54,6 +59,8 @@ type TasksState = {
   /** Moves a task (and its subtasks) into a project, or out with undefined. */
   setTaskProject: (taskId: string, projectId: string | undefined) => void;
   /** Detaches every task from a project that was deleted. */
+  /** The project is gone (deleted, left, or removed from): this user's tasks
+   * in it become personal, and collaborators' tasks in it are dropped. */
   clearProjectFromTasks: (projectId: string) => void;
   setTaskBlock: (taskId: string, block: string | undefined) => void;
   setTaskTags: (taskId: string, tags: string[] | undefined) => void;
@@ -75,11 +82,15 @@ type TasksState = {
   clearPendingDeletedIds: (ids: string[]) => void;
   clearPendingCreateIds: (ids: string[]) => void;
   setLastPulledAt: (iso: string) => void;
+  setSharedCursor: (projectId: string, iso: string) => void;
   setSyncedUserId: (userId: string) => void;
   /** Drops local tasks and sync state so `userId` starts from a fresh pull. */
   resetForAccount: (userId: string) => void;
   upsertFromRemote: (task: Task) => void;
   removeFromRemote: (id: string) => void;
+  /** Undo / redo (see undoStore): puts `restore` back as local edits and
+   * deletes `remove`. Both sync like any other change. */
+  applyUndo: (restore: Task[], remove: string[]) => void;
 };
 
 function buildMetadata(
@@ -259,6 +270,7 @@ export const useTasksStore = create<TasksState>()(
       pendingDeletedIds: [],
       pendingCreateIds: [],
       lastPulledAt: null,
+      sharedCursors: {},
       syncedUserId: null,
 
       setTaskCategory: (taskId, category) =>
@@ -301,14 +313,30 @@ export const useTasksStore = create<TasksState>()(
 
       clearProjectFromTasks: (projectId) =>
         set((s) => {
-          if (!s.tasks.some((t) => t.projectId === projectId)) return s;
+          const { [projectId]: _cursor, ...sharedCursors } = s.sharedCursors;
+          if (!s.tasks.some((t) => t.projectId === projectId)) {
+            return _cursor === undefined ? s : { sharedCursors };
+          }
           const now = new Date();
+          // Collaborators' tasks can't become this user's personal tasks (the
+          // server wouldn't take it), so they leave with the project. Dropped
+          // locally only: no tombstone is pushed.
+          const dropped = new Set(
+            s.tasks
+              .filter(
+                (t) => t.projectId === projectId && isOthersTask(t, s.syncedUserId),
+              )
+              .map((t) => t.id),
+          );
           return {
-            tasks: s.tasks.map((t) => {
-              if (t.projectId !== projectId) return t;
-              const { projectId: _old, ...rest } = t;
-              return { ...rest, updatedAt: now };
-            }),
+            sharedCursors,
+            tasks: s.tasks
+              .filter((t) => !dropped.has(t.id))
+              .map((t) => {
+                if (t.projectId !== projectId) return t;
+                const { projectId: _old, ...rest } = t;
+                return { ...rest, updatedAt: now };
+              }),
           };
         }),
 
@@ -939,6 +967,9 @@ export const useTasksStore = create<TasksState>()(
 
       setLastPulledAt: (iso) => set({ lastPulledAt: iso }),
 
+      setSharedCursor: (projectId, iso) =>
+        set((s) => ({ sharedCursors: { ...s.sharedCursors, [projectId]: iso } })),
+
       setSyncedUserId: (userId) => set({ syncedUserId: userId }),
 
       resetForAccount: (userId) =>
@@ -947,6 +978,7 @@ export const useTasksStore = create<TasksState>()(
           pendingDeletedIds: [],
           pendingCreateIds: [],
           lastPulledAt: null,
+          sharedCursors: {},
           syncedUserId: userId,
         }),
 
@@ -961,6 +993,34 @@ export const useTasksStore = create<TasksState>()(
           if (index === -1) return { tasks: [...tasks, task] };
           tasks[index] = task;
           return { tasks };
+        }),
+
+      applyUndo: (restore, remove) =>
+        set((s) => {
+          // A fresh updatedAt makes the restored copy win last-write-wins and
+          // go out on the next push (with deleted_at cleared if it had been
+          // deleted on the server already).
+          const now = new Date();
+          const restoredById = new Map(
+            restore.map((t) => [t.id, { ...t, updatedAt: now }]),
+          );
+          const removed = new Set(remove);
+          const tasks = s.tasks
+            .filter((t) => !removed.has(t.id))
+            .map((t) => restoredById.get(t.id) ?? t);
+          const present = new Set(tasks.map((t) => t.id));
+          for (const task of restoredById.values()) {
+            if (!present.has(task.id)) tasks.push(task);
+          }
+          const pendingDeletedIds = new Set(
+            s.pendingDeletedIds.filter((id) => !restoredById.has(id)),
+          );
+          for (const id of removed) pendingDeletedIds.add(id);
+          return {
+            tasks,
+            pendingCreateIds: s.pendingCreateIds.filter((id) => !removed.has(id)),
+            pendingDeletedIds: [...pendingDeletedIds],
+          };
         }),
 
       removeFromRemote: (id) =>
@@ -978,6 +1038,7 @@ export const useTasksStore = create<TasksState>()(
         pendingDeletedIds: state.pendingDeletedIds,
         pendingCreateIds: state.pendingCreateIds,
         lastPulledAt: state.lastPulledAt,
+        sharedCursors: state.sharedCursors,
         syncedUserId: state.syncedUserId,
       }),
       merge: (persisted, current) => {
@@ -987,6 +1048,7 @@ export const useTasksStore = create<TasksState>()(
           pendingDeletedIds: string[];
           pendingCreateIds: string[];
           lastPulledAt: string | null;
+          sharedCursors: Record<string, unknown>;
           syncedUserId: string | null;
         }>;
         const base = current as TasksState;
@@ -1004,6 +1066,14 @@ export const useTasksStore = create<TasksState>()(
             ? p.pendingCreateIds
             : base.pendingCreateIds,
           lastPulledAt: typeof p?.lastPulledAt === "string" ? p.lastPulledAt : null,
+          sharedCursors:
+            p?.sharedCursors && typeof p.sharedCursors === "object"
+              ? Object.fromEntries(
+                  Object.entries(p.sharedCursors).filter(
+                    (e): e is [string, string] => typeof e[1] === "string",
+                  ),
+                )
+              : {},
           syncedUserId: typeof p?.syncedUserId === "string" ? p.syncedUserId : null,
         };
       },

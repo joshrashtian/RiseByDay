@@ -18,6 +18,7 @@ import type {
   ConnectedCalendar,
   ManualWeatherCoords,
   Project,
+  ProjectRole,
   Task,
   TaskRecurrence,
 } from "@/types";
@@ -168,6 +169,7 @@ export function rowToTask(row: TaskRow): Task {
     ...(row.ics_uid ? { icsUid: row.ics_uid } : {}),
     ...(row.parent_id ? { parentId: row.parent_id } : {}),
     ...(row.project_id ? { projectId: row.project_id } : {}),
+    createdBy: row.user_id,
   };
 }
 
@@ -178,7 +180,8 @@ export function rowsToTasks(rows: TaskRow[]): Task[] {
 
 // ── Projects ──────────────────────────────────────────────────────────────
 
-export function rowToProject(row: ProjectRow): Project {
+/** `role` is this user's row in `project_members`, when the pull fetched it. */
+export function rowToProject(row: ProjectRow, role?: ProjectRole): Project {
   const deadline = fromIso(row.deadline);
   const color = row.settings?.color;
   return {
@@ -195,6 +198,7 @@ export function rowToProject(row: ProjectRow): Project {
     ...(typeof row.settings?.header_image === "string" && row.settings.header_image
       ? { headerImage: row.settings.header_image }
       : {}),
+    ...(role ? { role } : {}),
   };
 }
 

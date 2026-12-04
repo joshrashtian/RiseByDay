@@ -334,7 +334,7 @@ export function TasksWorkspace({
               <div className="flex flex-col gap-6 pb-8">
                 {viewMode === "all" ? (
                   <section
-                    className="rounded-2xl  bg-surface/25 p-3  backdrop-blur-sm"
+                    className="rounded-2xl    backdrop-blur-sm"
                     aria-label="All tasks"
                   >
                     <header className="mb-3 flex items-center justify-between px-1">

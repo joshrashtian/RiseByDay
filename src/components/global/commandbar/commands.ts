@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import type { Task } from "@/types";
+import { undo } from "@/stores/undoStore";
 import { includesNormalized } from "./calendarCommands";
 import { parseCalendarDayArg } from "./calendarCommands";
 import {
@@ -127,6 +128,14 @@ export const commandRegistry: CommandDef[] = [
 
   {
     name: "undo",
+    handler(_arg, ctx) {
+      undo();
+      ctx.setRaw("");
+    },
+  },
+
+  {
+    name: "reopen",
     usage: "<task>",
     handler(arg, ctx) {
       const task = findTaskByQuery(ctx.tasks, arg, true);

@@ -4,7 +4,9 @@ import { api } from "@/api";
 import { supabase } from "@/utils/supabase";
 import { useAuthStore } from "@/stores/authStore";
 import { useTasksStore } from "@/stores/tasksStore";
-import { rowToTask, taskToRow, taskTombstoneRow } from "@/lib/cloud/mappers";
+import { useProjectsStore } from "@/stores/projectsStore";
+import { canEditProjectTasks, isOthersTask } from "@/lib/projects";
+import { rowToTask, taskToRow } from "@/lib/cloud/mappers";
 import { syncCategories } from "@/lib/categoriesSync";
 import { syncBlocks } from "@/lib/blocksSync";
 import {
@@ -55,6 +57,25 @@ function taskToServerRow(task: Task, userId: string): TaskRow {
     return { ...row, project_id: null };
   }
   return row;
+}
+
+/** Edits to collaborators' tasks. These can't go through the upsert (its
+ * insert half has to name this user as user_id), so each is a plain update
+ * that leaves user_id and created_at alone. One request per task; there are
+ * only ever a handful between syncs. */
+async function pushOthersTasks(tasks: Task[]) {
+  for (const task of tasks) {
+    // A collaborator's task can't leave the project; nothing to send.
+    if (!task.projectId || !isProjectOnServer(task.projectId)) continue;
+    const {
+      id: _id,
+      user_id: _userId,
+      created_at: _createdAt,
+      ...fields
+    } = taskToServerRow(task, task.createdBy!);
+    const { error } = await supabase.from("tasks").update(fields).eq("id", task.id);
+    if (error) throw error;
+  }
 }
 
 let projectBackfillDone = false;
@@ -185,13 +206,27 @@ async function pushLocalChanges(userId: string): Promise<boolean> {
   // Tombstones first: removing ICS events and re-importing them before the
   // next sync would otherwise insert the new rows while the old ones are still
   // live, tripping the (user_id, ics_uid) unique index.
+  // An update rather than an upsert: a collaborator's task can't be upserted
+  // (the insert half of an upsert must name this user as user_id), and a task
+  // that never reached the server has nothing to tombstone.
   const pendingDeletedIds = state.pendingDeletedIds;
   if (pendingDeletedIds.length > 0) {
-    const deletedAt = new Date();
-    const { error } = await supabase
-      .from("tasks")
-      .upsert(pendingDeletedIds.map((id) => taskTombstoneRow(id, userId, deletedAt)));
-    if (error) throw error;
+    const deletedAt = new Date().toISOString();
+    const tombstone = { deleted_at: deletedAt, updated_at: deletedAt };
+    for (let i = 0; i < pendingDeletedIds.length; i += ICS_LOOKUP_CHUNK) {
+      const chunk = pendingDeletedIds.slice(i, i + ICS_LOOKUP_CHUNK);
+      const { error } = await supabase.from("tasks").update(tombstone).in("id", chunk);
+      if (!error) continue;
+      if (!isRlsViolation(error)) throw error;
+      // One row the server won't let this user delete (a task in a project
+      // they can now only view) fails the whole statement. Retry one by one
+      // and give up on just those: the delete stays local.
+      for (const id of chunk) {
+        const single = await supabase.from("tasks").update(tombstone).eq("id", id);
+        if (single.error && !isRlsViolation(single.error)) throw single.error;
+        if (single.error) console.warn(`Task ${id}: delete not allowed on the server`);
+      }
+    }
     useTasksStore.getState().clearPendingDeletedIds(pendingDeletedIds);
   }
 
@@ -204,9 +239,24 @@ async function pushLocalChanges(userId: string): Promise<boolean> {
   );
   const superseded = await adoptRemoteIcsDuplicates(
     userId,
-    dirty.filter((t) => t.icsUid),
+    dirty.filter((t) => t.icsUid && !isOthersTask(t, userId)),
   );
-  const toUpsert = dirty.filter((t) => !superseded.has(t.id));
+  // RLS rejects writes to tasks in a project where this user is a viewer, and
+  // one rejected row fails the whole upsert. Hold those back (they stay local)
+  // rather than block every other task.
+  const readOnlyProjects = new Set(
+    useProjectsStore
+      .getState()
+      .projects.filter((p) => !canEditProjectTasks(p))
+      .map((p) => p.id),
+  );
+  const pushable = dirty.filter(
+    (t) =>
+      !superseded.has(t.id) &&
+      !(t.projectId && readOnlyProjects.has(t.projectId)),
+  );
+  const toUpsert = pushable.filter((t) => !isOthersTask(t, userId));
+  const othersTasks = pushable.filter((t) => isOthersTask(t, userId));
 
   if (toUpsert.length > 0) {
     const { error } = await supabase
@@ -214,12 +264,107 @@ async function pushLocalChanges(userId: string): Promise<boolean> {
       .upsert(toUpsert.map((t) => taskToServerRow(t, userId)));
     if (error) throw error;
   }
+  await pushOthersTasks(othersTasks);
   if (!hasApi) {
     useTasksStore.getState().clearPendingCreateIds(state.pendingCreateIds);
   }
 
   lastPushedAt = pushTime;
   return failedCreates.size === 0;
+}
+
+/** Postgres "insufficient privilege": RLS refused the row. */
+function isRlsViolation(error: { code?: string } | null): boolean {
+  return error?.code === "42501";
+}
+
+/** Rows per request when pulling a shared project's tasks. */
+const SHARED_PULL_PAGE = 500;
+
+/** Applies a pulled row: tombstones delete, newer rows replace older ones. */
+function applyRemoteRow(row: TaskRow) {
+  if (row.deleted_at) {
+    useTasksStore.getState().removeFromRemote(row.id);
+    return;
+  }
+  const local = useTasksStore.getState().tasks.find((t) => t.id === row.id);
+  const remoteTask = rowToTask(row);
+  if (!local || remoteTask.updatedAt.getTime() > local.updatedAt.getTime()) {
+    useTasksStore.getState().upsertFromRemote(remoteTask);
+  }
+}
+
+/**
+ * Pulls every task in each shared project this user belongs to, whoever
+ * created it. The personal pull below only sees rows where user_id is this
+ * user, so collaborators' tasks would never arrive otherwise.
+ *
+ * Paged on `server_updated_at`, which the server stamps on every write, with
+ * a cursor per project: collaborators' clocks can't put rows behind it, and a
+ * project just joined (no cursor yet) is pulled from the start.
+ */
+async function pullSharedProjectTasks(userId: string) {
+  if (!projectsCloudReady()) return;
+  const projectIds = useProjectsStore
+    .getState()
+    .projects.filter((p) => isProjectOnServer(p.id))
+    .map((p) => p.id);
+
+  for (const projectId of projectIds) {
+    for (;;) {
+      const cursor = useTasksStore.getState().sharedCursors[projectId];
+      let query = supabase
+        .from("tasks")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("server_updated_at", { ascending: true })
+        .limit(SHARED_PULL_PAGE);
+      if (cursor) query = query.gt("server_updated_at", cursor);
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const rows = (data ?? []) as TaskRow[];
+      for (const row of rows) applyRemoteRow(row);
+
+      const last = rows.at(-1)?.server_updated_at;
+      // Left the project mid-pull: its cursor was just cleared, don't revive it.
+      if (!useProjectsStore.getState().projects.some((p) => p.id === projectId)) break;
+      if (last) useTasksStore.getState().setSharedCursor(projectId, last);
+      if (rows.length < SHARED_PULL_PAGE) break;
+    }
+    await dropTasksMovedOut(projectId, userId);
+  }
+}
+
+/** A collaborator's task that leaves the project (moved to their personal
+ * list, or to a project this user isn't in) never shows up in the cursor pull
+ * again, so its local copy would linger. Compares ids with the server's live
+ * set and drops collaborators' tasks it no longer has. */
+async function dropTasksMovedOut(projectId: string, userId: string) {
+  const local = useTasksStore
+    .getState()
+    .tasks.filter((t) => t.projectId === projectId && isOthersTask(t, userId));
+  if (local.length === 0) return;
+
+  // Paged: PostgREST caps a response (1000 rows by default), and a truncated
+  // set would drop tasks that are still there.
+  const live = new Set<string>();
+  for (let from = 0; ; from += SHARED_PULL_PAGE) {
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("id")
+      .eq("project_id", projectId)
+      .is("deleted_at", null)
+      .order("id")
+      .range(from, from + SHARED_PULL_PAGE - 1);
+    if (error) throw error;
+    const ids = ((data ?? []) as Pick<TaskRow, "id">[]).map((r) => r.id);
+    for (const id of ids) live.add(id);
+    if (ids.length < SHARED_PULL_PAGE) break;
+  }
+  for (const task of local) {
+    if (!live.has(task.id)) useTasksStore.getState().removeFromRemote(task.id);
+  }
 }
 
 async function pullRemoteChanges(userId: string) {
@@ -308,6 +453,7 @@ export async function syncNow() {
     const createsPushed = await pushLocalChanges(userId);
     await backfillProjectIds(userId);
     await pullRemoteChanges(userId);
+    await pullSharedProjectTasks(userId);
     setStatus(createsPushed && configsSynced ? "synced" : "error");
   } catch (err) {
     console.error("Task sync failed", err);

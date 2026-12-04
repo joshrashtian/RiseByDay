@@ -20,9 +20,10 @@ import SideBar from "./components/global/sidebar";
 import { RightPanel } from "./components/global/rightpanel/RightPanel";
 import { HomeScreen } from "./screens/HomeScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import type { SettingsSection } from "./screens/settings/sections";
+import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from "./lib/openSettings";
 import TasksScreen from "./screens/TasksScreen";
 import CalendarScreen from "./screens/CalendarScreen";
-import AppsScreen from "./screens/AppsScreen";
 import SpotifyScreen from "./screens/integrations/SpotifyScreen";
 import { SPOTIFY_ENABLED } from "./lib/featureFlags";
 import ToolkitScreen from "./screens/ToolkitScreen";
@@ -30,6 +31,7 @@ import ToolkitWindowScreen from "./screens/ToolkitWindowScreen";
 import PomodoroScreen from "./screens/pomodoro/PomodoroScreen";
 import CognitionBar from "./ui/CognitionBar";
 import { TaskDragGhost } from "./components/global/TaskDragGhost";
+import { UndoToast } from "./components/global/UndoToast";
 import { TopBreadcrumbBar } from "./components/global/TopBreadcrumbBar";
 import { PomodoroTicker } from "./components/global/PomodoroTicker";
 import { PomodoroLinkedTaskSync } from "./components/global/PomodoroLinkedTaskSync";
@@ -83,12 +85,19 @@ export default function App() {
   // Unlike the offset, this is non-zero in overlay mode too.
   const [rightPanelCover, setRightPanelCover] = useState(0);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<
+    SettingsSection | undefined
+  >(undefined);
 
   useEffect(() => {
-    const onOpenSettings = () => setShowSettingsModal(true);
-    window.addEventListener("rbd:open-settings", onOpenSettings);
+    const onOpenSettings = (event: Event) => {
+      const detail = (event as CustomEvent<OpenSettingsDetail | null>).detail;
+      setSettingsSection(detail?.section);
+      setShowSettingsModal(true);
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, onOpenSettings);
     return () =>
-      window.removeEventListener("rbd:open-settings", onOpenSettings);
+      window.removeEventListener(OPEN_SETTINGS_EVENT, onOpenSettings);
   }, []);
 
   useEffect(() => {
@@ -129,7 +138,10 @@ export default function App() {
       <SideBar
         onWidthChange={setSidebarOffset}
         onOpenProfile={togglePanel}
-        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenSettings={() => {
+          setSettingsSection(undefined);
+          setShowSettingsModal(true);
+        }}
       />
       <RightPanel
         onWidthChange={setRightPanelOffset}
@@ -193,14 +205,6 @@ export default function App() {
               element={
                 <AnimatedPage>
                   <PomodoroScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/apps"
-              element={
-                <AnimatedPage>
-                  <AppsScreen />
                 </AnimatedPage>
               }
             />
@@ -274,7 +278,7 @@ export default function App() {
                   <IoClose className="h-5 w-5" />
                 </button>
                 <div className="h-full w-full overflow-y-auto">
-                  <SettingsScreen modal />
+                  <SettingsScreen modal initialSection={settingsSection} />
                 </div>
               </div>
             </div>
@@ -289,6 +293,7 @@ export default function App() {
         <PomodoroLinkedTaskSync />
         <TasksSyncEngine />
         <TaskDragGhost />
+        <UndoToast />
       </motion.div>
     </div>
   );

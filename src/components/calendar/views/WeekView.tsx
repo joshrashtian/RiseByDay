@@ -28,7 +28,6 @@ import {
   type TaskCardVisual,
 } from "../../../lib/taskCategories";
 import { isIcsTask } from "../../../lib/icsTasks";
-import { formatTaskDue } from "../../../lib/taskDates";
 import {
   clientRectToFixedPosition,
   getAppZoomLevel,
@@ -36,7 +35,7 @@ import {
 } from "../../../lib/appZoom";
 import { useContextMenu } from "../../../providers/ContextMenuProvider";
 import { Tooltip } from "../../base/tooltip/tooltip";
-import BottomSheet from "../../../ui/BottomSheet";
+import { useTaskInfoPopup } from "../../tasks/useTaskInfoPopup";
 import { completedCheckeredStyle } from "./_shared";
 import {
   groupIntoSessions,
@@ -51,6 +50,15 @@ import {
   SpotifySessionRail,
   SPOTIFY_RAIL_WIDTH_PX,
 } from "./SpotifySessionRail";
+import {
+  HevyWorkoutBlocks,
+  workoutsForDay,
+} from "./HevyWorkoutRail";
+import {
+  HEVY_ENABLED,
+  useHevyStore,
+  type HevyWorkoutSummary,
+} from "@/stores/hevyStore";
 
 function categoryIconTitlePrefix(icon: string | undefined): string {
   if (!icon) return "";
@@ -290,6 +298,7 @@ type MinuteRange = {
 
 const MINUTES_PER_DAY = 24 * 60;
 const NO_SESSIONS: ListeningSession[] = [];
+const NO_WORKOUTS: HevyWorkoutSummary[] = [];
 const SLOTS_PER_DAY = MINUTES_PER_DAY / 15;
 
 const SMOOTH_DRAG_SPRING = {
@@ -521,6 +530,7 @@ type WeekDayTimeColumnProps = {
   dayIndex: number;
   rows: CalendarTaskRow[];
   listeningSessions: ListeningSession[];
+  workouts: HevyWorkoutSummary[];
   quarterSlots: number[];
   previewRange: WeekPreviewRange | null;
   disableTooltips: boolean;
@@ -724,6 +734,7 @@ function WeekDayTimeColumn({
   dayIndex,
   rows,
   listeningSessions,
+  workouts,
   quarterSlots,
   previewRange,
   disableTooltips,
@@ -788,11 +799,17 @@ function WeekDayTimeColumn({
       ) : null}
 
       <SpotifySessionRail day={day} sessions={listeningSessions} />
+      <HevyWorkoutBlocks
+        day={day}
+        workouts={workouts}
+        rightInset={listeningSessions.length > 0 ? SPOTIFY_RAIL_WIDTH_PX : 0}
+      />
 
       <LayoutGroup id={`week-events-${key}`}>
         <div
           className="pointer-events-none absolute inset-0 z-10"
-          // Events give up the column's right edge so the rail stays visible.
+          // Events give up the column's right edge so the listening rail stays
+          // visible. Workouts sit behind events and need no reserved space.
           style={
             listeningSessions.length > 0
               ? { right: SPOTIFY_RAIL_WIDTH_PX }
@@ -927,6 +944,24 @@ export function WeekView({
     return map;
   }, [spotifyPlays, rangeStartIso, safeDayCount]);
 
+  const hevyWorkouts = useHevyStore((s) => s.workouts);
+  const ensureHevyCovered = useHevyStore((s) => s.ensureCovered);
+  useEffect(() => {
+    if (!HEVY_ENABLED || !rangeStartIso) return;
+    void ensureHevyCovered(rangeStartIso);
+  }, [ensureHevyCovered, rangeStartIso]);
+  const workoutsByDay = useMemo(() => {
+    const map = new Map<string, HevyWorkoutSummary[]>();
+    if (!HEVY_ENABLED || hevyWorkouts.length === 0) return map;
+    const first = DateTime.fromISO(rangeStartIso ?? "");
+    for (let i = 0; i < safeDayCount; i++) {
+      const day = first.plus({ days: i });
+      const list = workoutsForDay(hevyWorkouts, day);
+      if (list.length > 0) map.set(day.toISODate() ?? "", list);
+    }
+    return map;
+  }, [hevyWorkouts, rangeStartIso, safeDayCount]);
+
   const getNowMinute = () => {
     const now = DateTime.local();
     return now.hour * 60 + now.minute;
@@ -943,8 +978,6 @@ export function WeekView({
   const [editInteraction, setEditInteraction] =
     useState<WeekEditInteraction | null>(null);
   const [editTarget, setEditTarget] = useState<WeekEditTarget | null>(null);
-  const [bottomSheetOpen, setBottomSheetOpen] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [quickAddDraft, setQuickAddDraft] = useState<WeekQuickAddDraft | null>(
     null,
   );
@@ -1016,15 +1049,13 @@ export function WeekView({
   const disableTooltips = Boolean(dragSelection || editInteraction);
   const editingTaskId = editInteraction?.taskId ?? null;
 
-  const openTaskSheet = (task: Task) => {
-    setSelectedTask(task);
-    setBottomSheetOpen(true);
-  };
-
-  const closeTaskSheet = () => {
-    setBottomSheetOpen(false);
-    setSelectedTask(null);
-  };
+  const openTaskInfo = useTaskInfoPopup();
+  const openTaskSheet = (task: Task) =>
+    openTaskInfo(task, {
+      onToggle: () => onToggleTask(task.id),
+      onEdit: onEditTask ? () => onEditTask(task) : undefined,
+      onDelete: onDeleteTask ? () => onDeleteTask(task.id) : undefined,
+    });
 
   const clearQuickAdd = () => {
     setQuickAddDraft(null);
@@ -1339,6 +1370,7 @@ export function WeekView({
                 dayIndex={dayIndex}
                 rows={byDay.get(key) ?? []}
                 listeningSessions={sessionsByDay.get(key) ?? NO_SESSIONS}
+                workouts={workoutsByDay.get(key) ?? NO_WORKOUTS}
                 quarterSlots={quarterSlots}
                 previewRange={previewRange}
                 disableTooltips={disableTooltips}
@@ -1562,81 +1594,6 @@ export function WeekView({
           </div>
         </div>
       ) : null}
-      <BottomSheet
-        open={bottomSheetOpen}
-        onClose={closeTaskSheet}
-        defaultSnap="half"
-        title={selectedTask?.title ?? "Task"}
-      >
-        {selectedTask ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-muted">
-              {selectedTask.done ? "Completed" : "Open"} · Due{" "}
-              {selectedTask.dueDate
-                ? formatTaskDue(selectedTask.dueDate)
-                : "not set"}
-            </p>
-            {selectedTask.description ? (
-              <p className="text-sm leading-relaxed">
-                {selectedTask.description}
-              </p>
-            ) : null}
-            <div className="flex flex-col gap-1 text-sm text-muted">
-              {selectedTask.priority ? (
-                <p>Priority: {selectedTask.priority}</p>
-              ) : null}
-              <p>Type: {getTaskKindVisual(selectedTask.kind).label}</p>
-              {selectedTask.block ? <p>Block: {selectedTask.block}</p> : null}
-              {selectedTask.category ? (
-                <p>Category: {selectedTask.category}</p>
-              ) : null}
-              {selectedTask.tags?.length ? (
-                <p>Tags: {selectedTask.tags.join(", ")}</p>
-              ) : null}
-            </div>
-            <div className="rounded-xl border border-line/80 bg-sunken/80 p-3">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                Metadata
-              </p>
-              <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all text-[11px] leading-relaxed text-muted">
-                {JSON.stringify(selectedTask, null, 2)}
-              </pre>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onToggleTask(selectedTask.id);
-                closeTaskSheet();
-              }}
-              className="rounded-xl border border-line bg-sunken px-4 py-2.5 text-sm font-semibold text-ink hover:bg-sunken"
-            >
-              {selectedTask.done ? "Mark not done" : "Mark done"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onEditTask?.(selectedTask);
-                closeTaskSheet();
-              }}
-              className="rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink"
-            >
-              Edit
-            </button>
-            {onDeleteTask ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onDeleteTask(selectedTask.id);
-                  closeTaskSheet();
-                }}
-                className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-500"
-              >
-                Delete
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </BottomSheet>
     </div>
   );
 }

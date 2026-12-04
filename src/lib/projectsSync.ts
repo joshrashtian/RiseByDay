@@ -8,13 +8,16 @@
 // either). Projects then live only in localStorage; nothing is lost, and they
 // push on the first sync after the migration lands.
 //
-// Scope: projects this user owns. Shared projects (project_members) are not
-// pulled yet.
+// Scope: every project this user is a member of (project_members), with
+// their role. Only owners push project edits; RLS rejects anyone else.
+// Tasks other people add to a shared project are not pulled yet: task sync
+// still only reads rows where user_id is this user.
 
 import { supabase } from "@/utils/supabase";
 import { useProjectsStore } from "@/stores/projectsStore";
 import { projectToInsert, rowToProject } from "@/lib/cloud/mappers";
-import type { ProjectRow } from "@/types/database";
+import { canManageProject, projectRole } from "@/lib/projects";
+import type { ProjectMemberRow, ProjectRow } from "@/types/database";
 
 let cloudReady = false;
 
@@ -52,16 +55,33 @@ async function pushLocalChanges(userId: string) {
 
   if (state.pendingDeletedIds.length > 0) {
     const ids = state.pendingDeletedIds;
+    // RLS limits this to projects this user currently owns.
     const { error } = await supabase
       .from("projects")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("owner_id", userId)
       .in("id", ids);
     if (error) throw error;
     useProjectsStore.getState().clearPendingDeletedIds(ids);
   }
 
-  const dirty = state.projects.filter((p) => state.dirtyIds.includes(p.id));
+  if (state.pendingLeaveIds.length > 0) {
+    const ids = state.pendingLeaveIds;
+    const { error } = await supabase
+      .from("project_members")
+      .delete()
+      .eq("user_id", userId)
+      .in("project_id", ids);
+    if (error) throw error;
+    useProjectsStore.getState().clearPendingLeaveIds(ids);
+  }
+
+  const dirtyAll = state.projects.filter((p) => state.dirtyIds.includes(p.id));
+  // The store refuses edits from non-owners, but a role can drop (a transfer,
+  // a downgrade) between the edit and the push. Those edits can't land, so
+  // drop them; the next pull restores the server's copy.
+  const unpushable = dirtyAll.filter((p) => !canManageProject(p)).map((p) => p.id);
+  if (unpushable.length > 0) useProjectsStore.getState().clearDirty(unpushable);
+  const dirty = dirtyAll.filter((p) => canManageProject(p));
   if (dirty.length === 0) return;
 
   const pushStartedAt = Date.now();
@@ -97,14 +117,30 @@ async function pushLocalChanges(userId: string) {
 async function pullRemoteChanges(userId: string) {
   // Projects are few, so pull them all rather than keeping a cursor —
   // `projects.updated_at` is server-stamped, so a client-clock cursor would
-  // skip rows anyway.
-  const { data, error } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("owner_id", userId);
-  if (error) throw error;
+  // skip rows anyway. Membership decides what's ours, not owner_id (which is
+  // only the creator).
+  const members = await supabase
+    .from("project_members")
+    .select("project_id, role")
+    .eq("user_id", userId);
+  if (members.error) throw members.error;
 
-  const rows = (data ?? []) as ProjectRow[];
+  const roles = new Map(
+    ((members.data ?? []) as Pick<ProjectMemberRow, "project_id" | "role">[]).map(
+      (m) => [m.project_id, m.role],
+    ),
+  );
+
+  let rows: ProjectRow[] = [];
+  if (roles.size > 0) {
+    const { data, error } = await supabase
+      .from("projects")
+      .select("*")
+      .in("id", [...roles.keys()]);
+    if (error) throw error;
+    rows = (data ?? []) as ProjectRow[];
+  }
+
   const store = useProjectsStore.getState();
   const seen = new Set<string>();
 
@@ -115,11 +151,15 @@ async function pullRemoteChanges(userId: string) {
       if (store.projects.some((p) => p.id === row.id)) store.removeFromRemote(row.id);
       continue;
     }
-    if (store.dirtyIds.includes(row.id)) continue;
-    store.upsertFromRemote(rowToProject(row), row.settings);
+    const role = roles.get(row.id);
+    const local = store.projects.find((p) => p.id === row.id);
+    // Keep an unpushed local edit, unless the role changed under it.
+    if (store.dirtyIds.includes(row.id) && local && projectRole(local) === role) continue;
+    store.upsertFromRemote(rowToProject(row, role), row.settings);
   }
 
-  // Known to the server before, gone now: purged after its tombstone aged out.
+  // Known to the server before, gone now: purged after its tombstone aged
+  // out, or this user was removed from it.
   const current = useProjectsStore.getState();
   for (const id of Object.keys(current.remoteSettings)) {
     if (!seen.has(id) && !current.dirtyIds.includes(id)) current.removeFromRemote(id);

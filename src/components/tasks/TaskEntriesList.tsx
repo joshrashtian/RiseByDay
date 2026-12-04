@@ -19,7 +19,7 @@ export function TaskEntriesList({
   onSetTags,
 }: Props) {
   return (
-    <ul className="flex w-full flex-col gap-3">
+    <ul className="flex w-full flex-col ">
       {entries.map((entry) =>
         entry.kind === "stack" ? (
           <RecurringTaskStack

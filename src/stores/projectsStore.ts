@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Project } from "@/types";
+import type { Project, ProjectRole } from "@/types";
 import type { ProjectRow } from "@/types/database";
-import { suggestProjectColor } from "@/lib/projects";
+import { canManageProject, suggestProjectColor } from "@/lib/projects";
 import { useTasksStore } from "@/stores/tasksStore";
 
 const STORAGE_KEY = "risebyday-projects";
@@ -17,6 +17,9 @@ type ProjectsState = {
   dirtyIds: string[];
   /** Ids deleted locally whose tombstone hasn't reached the server. */
   pendingDeletedIds: string[];
+  /** Shared projects this user left locally; their membership row still has
+   * to be removed on the server. */
+  pendingLeaveIds: string[];
   /** `settings` of each project as last pulled, so a push keeps keys this
    * client doesn't know about. */
   remoteSettings: Record<string, ProjectRow["settings"]>;
@@ -27,13 +30,15 @@ type ProjectsState = {
     patch?: Omit<ProjectPatch, "name"> & { courseId?: string },
   ) => string | undefined;
   updateProject: (id: string, patch: ProjectPatch) => void;
-  /** Deletes the project; its tasks stay, moved out of the project. */
+  /** Deletes the project if this user owns it, otherwise leaves it. Either
+   * way it disappears here; this user's tasks stay, moved out of it. */
   deleteProject: (id: string) => void;
 
   upsertFromRemote: (project: Project, settings: ProjectRow["settings"]) => void;
   removeFromRemote: (id: string) => void;
   clearDirty: (ids: string[]) => void;
   clearPendingDeletedIds: (ids: string[]) => void;
+  clearPendingLeaveIds: (ids: string[]) => void;
   setSyncedUserId: (userId: string) => void;
   resetForAccount: (userId: string) => void;
 };
@@ -46,6 +51,10 @@ function reviveProject(raw: Record<string, unknown>): Project | undefined {
     return Number.isNaN(d.getTime()) ? undefined : d;
   };
   const deadline = date(raw.deadline);
+  const role: ProjectRole | undefined =
+    raw.role === "owner" || raw.role === "editor" || raw.role === "viewer"
+      ? raw.role
+      : undefined;
   return {
     id: raw.id,
     name: raw.name,
@@ -58,6 +67,7 @@ function reviveProject(raw: Record<string, unknown>): Project | undefined {
     ...(typeof raw.headerImage === "string" && raw.headerImage.startsWith("data:image/")
       ? { headerImage: raw.headerImage }
       : {}),
+    ...(role ? { role } : {}),
   };
 }
 
@@ -71,6 +81,7 @@ export const useProjectsStore = create<ProjectsState>()(
       projects: [],
       dirtyIds: [],
       pendingDeletedIds: [],
+      pendingLeaveIds: [],
       remoteSettings: {},
       syncedUserId: null,
 
@@ -100,7 +111,8 @@ export const useProjectsStore = create<ProjectsState>()(
       updateProject: (id, patch) =>
         set((s) => {
           const existing = s.projects.find((p) => p.id === id);
-          if (!existing) return s;
+          // The server only takes project edits from the owner.
+          if (!existing || !canManageProject(existing)) return s;
           const name = patch.name !== undefined ? patch.name.trim() : existing.name;
           if (!name) return s;
           const next: Project = { ...existing, ...patch, name, updatedAt: new Date() };
@@ -114,13 +126,18 @@ export const useProjectsStore = create<ProjectsState>()(
         }),
 
       deleteProject: (id) => {
+        const project = get().projects.find((p) => p.id === id);
+        if (!project) return;
+        const owns = canManageProject(project);
         useTasksStore.getState().clearProjectFromTasks(id);
         set((s) => {
           const { [id]: _dropped, ...remoteSettings } = s.remoteSettings;
           return {
             projects: s.projects.filter((p) => p.id !== id),
             dirtyIds: s.dirtyIds.filter((d) => d !== id),
-            pendingDeletedIds: addUnique(s.pendingDeletedIds, id),
+            ...(owns
+              ? { pendingDeletedIds: addUnique(s.pendingDeletedIds, id) }
+              : { pendingLeaveIds: addUnique(s.pendingLeaveIds, id) }),
             remoteSettings,
           };
         });
@@ -130,8 +147,11 @@ export const useProjectsStore = create<ProjectsState>()(
         set((s) => {
           const index = s.projects.findIndex((p) => p.id === project.id);
           const projects = [...s.projects];
-          if (index === -1) projects.push(project);
-          else projects[index] = project;
+          // A push echo carries no role; keep the one the last pull gave.
+          const role = project.role ?? (index === -1 ? undefined : s.projects[index].role);
+          const next = role ? { ...project, role } : project;
+          if (index === -1) projects.push(next);
+          else projects[index] = next;
           return {
             projects,
             remoteSettings: { ...s.remoteSettings, [project.id]: settings },
@@ -156,12 +176,17 @@ export const useProjectsStore = create<ProjectsState>()(
         set((s) => ({
           pendingDeletedIds: s.pendingDeletedIds.filter((id) => !ids.includes(id)),
         })),
+      clearPendingLeaveIds: (ids) =>
+        set((s) => ({
+          pendingLeaveIds: s.pendingLeaveIds.filter((id) => !ids.includes(id)),
+        })),
       setSyncedUserId: (userId) => set({ syncedUserId: userId }),
       resetForAccount: (userId) =>
         set({
           projects: [],
           dirtyIds: [],
           pendingDeletedIds: [],
+          pendingLeaveIds: [],
           remoteSettings: {},
           syncedUserId: userId,
         }),
@@ -172,6 +197,7 @@ export const useProjectsStore = create<ProjectsState>()(
         projects: s.projects,
         dirtyIds: s.dirtyIds,
         pendingDeletedIds: s.pendingDeletedIds,
+        pendingLeaveIds: s.pendingLeaveIds,
         remoteSettings: s.remoteSettings,
         syncedUserId: s.syncedUserId,
       }),
@@ -189,6 +215,7 @@ export const useProjectsStore = create<ProjectsState>()(
             : base.projects,
           dirtyIds: strings(p.dirtyIds),
           pendingDeletedIds: strings(p.pendingDeletedIds),
+          pendingLeaveIds: strings(p.pendingLeaveIds),
           remoteSettings:
             p.remoteSettings && typeof p.remoteSettings === "object"
               ? (p.remoteSettings as ProjectsState["remoteSettings"])

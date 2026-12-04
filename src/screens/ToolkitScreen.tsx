@@ -1,6 +1,8 @@
 import { NavLink } from "react-router-dom";
 import { TOOLKIT_PANELS, savePinnedToolkitPanels } from "../lib/toolkitPanels";
 import { useSettingsStore } from "../stores/settingsStore";
+import { openSettings } from "../lib/openSettings";
+import { IoGridOutline } from "react-icons/io5";
 
 export default function ToolkitScreen() {
   const pinnedPanelIds = useSettingsStore((s) => s.pinnedToolkitPanels);
@@ -22,6 +24,14 @@ export default function ToolkitScreen() {
         This is the home for dedicated panels we build inside RiseByDay. Add the
         ones you want to your app bar manually.
       </p>
+      <button
+        type="button"
+        onClick={() => openSettings("integrations")}
+        className="mt-4 inline-flex items-center gap-2 rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium text-muted transition hover:bg-sunken hover:text-ink"
+      >
+        <IoGridOutline aria-hidden />
+        Manage integrations
+      </button>
 
       <section className="mt-7 w-full max-w-3xl rounded-2xl border border-line/80 bg-surface/70 p-5">
         <h2 className="text-lg font-semibold text-ink">

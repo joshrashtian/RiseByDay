@@ -6,6 +6,7 @@ import {
   IoCalendarOutline,
   IoVolumeHighOutline,
   IoLayersOutline,
+  IoGridOutline,
 } from "react-icons/io5";
 import spotifyIcon from "@/assets/spotifysvg.svg";
 import { HevyLogo } from "@/components/foundations/logos/HevyLogo";
@@ -18,6 +19,7 @@ export type SettingsSection =
   | "weather"
   | "categories"
   | "profile"
+  | "integrations"
   | "connected-calendars"
   | "calendar"
   | "canvas"
@@ -91,6 +93,13 @@ const ALL_SECTIONS: SectionMeta[] = [
     description: "Your profile and Supabase sync",
     icon: <IoPersonOutline />,
     group: "account",
+  },
+  {
+    id: "integrations",
+    label: "All Integrations",
+    description: "See what's connected and what needs attention",
+    icon: <IoGridOutline />,
+    group: "integrations",
   },
   {
     id: "connected-calendars",

@@ -39,7 +39,7 @@ import {
 } from "./commandbar/categoryHelpers";
 import { CategoryPicker } from "./commandbar/CategoryPicker";
 import { isCalendarGridPath } from "../../lib/calendarRoutes";
-import { projectIdFromPath } from "../../lib/projects";
+import { canEditProjectTasks, projectIdFromPath } from "../../lib/projects";
 import { useProjectsStore } from "../../stores/projectsStore";
 import { segmentTaskInput, type TaskTokenKind } from "../../lib/taskTokenSegments";
 
@@ -348,13 +348,14 @@ export function TaskCalendarCommandBar({
     const minuteOfDay =
       blockMinuteSource.getHours() * 60 + blockMinuteSource.getMinutes();
     const autoBlockName = getActiveBlockNameAt(minuteOfDay);
-    // On a project page, new tasks go into that project.
+    // On a project page, new tasks go into that project, unless this user
+    // can only view it.
     const routeProjectId = projectIdFromPath(location.pathname);
+    const routeProject = routeProjectId
+      ? useProjectsStore.getState().projects.find((p) => p.id === routeProjectId)
+      : undefined;
     const projectId =
-      routeProjectId &&
-      useProjectsStore.getState().projects.some((p) => p.id === routeProjectId)
-        ? routeProjectId
-        : undefined;
+      routeProject && canEditProjectTasks(routeProject) ? routeProject.id : undefined;
 
     addTask({
       ...(projectId ? { projectId } : {}),

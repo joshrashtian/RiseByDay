@@ -109,6 +109,9 @@ export type TaskRow = {
   project_id: string | null;
   /** Soft-delete tombstone. Non-null rows are deletes to apply locally. */
   deleted_at: IsoTimestamp | null;
+  /** Server-stamped on every write (migration 1200); the cursor for pulling
+   * shared project tasks. Never sent by the client. */
+  server_updated_at?: IsoTimestamp;
 };
 
 /** `projects.settings`. Free-form jsonb on the server; these are the keys the

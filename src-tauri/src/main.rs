@@ -10,8 +10,20 @@ mod user_themes;
 
 use tauri::{
     menu::{AboutMetadata, AboutMetadataBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
-    Emitter,
+    Emitter, Manager,
 };
+
+/// Sends a menu event to the focused window only. Undo is per window: Cmd-Z in
+/// a task pop-out must not undo something in the main window.
+fn emit_to_focused(app_handle: &tauri::AppHandle, event: &str) {
+    let focused = app_handle
+        .webview_windows()
+        .into_iter()
+        .find(|(_, window)| window.is_focused().unwrap_or(false));
+    if let Some((label, _)) = focused {
+        let _ = app_handle.emit_to(label.as_str(), event, ());
+    }
+}
 
 fn main() {
     tauri::Builder::default()
@@ -79,9 +91,18 @@ fn main() {
                 .item(&create_task_item)
                 .build()?;
 
+            // Custom items instead of the predefined Undo/Redo: the frontend
+            // decides between text undo (a field has focus) and undoing the
+            // last task change.
+            let undo_item = MenuItemBuilder::with_id("undo", "Undo")
+                .accelerator("CmdOrCtrl+Z")
+                .build(app)?;
+            let redo_item = MenuItemBuilder::with_id("redo", "Redo")
+                .accelerator("CmdOrCtrl+Shift+Z")
+                .build(app)?;
             let edit_menu = SubmenuBuilder::new(app, "Edit")
-                .undo()
-                .redo()
+                .item(&undo_item)
+                .item(&redo_item)
                 .separator()
                 .cut()
                 .copy()
@@ -172,6 +193,8 @@ fn main() {
                     "toggle_right_panel" => {
                         let _ = app_handle.emit("toggle-right-panel", ());
                     }
+                    "undo" => emit_to_focused(app_handle, "menu-undo"),
+                    "redo" => emit_to_focused(app_handle, "menu-redo"),
                     _ => {
                         // Ignore unrelated native menu events.
                     }

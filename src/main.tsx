@@ -11,6 +11,12 @@ import GuideProvider from "./providers/GlobalHelpProvider";
 import { MotionPreferenceProvider } from "./providers/MotionPreferenceProvider";
 import { applyTheme, readPersistedThemePreference } from "./lib/appTheme";
 import { applyColorTheme, readPersistedColorTheme } from "./lib/colorThemes";
+import { installTaskUndo, installUndoShortcuts } from "./stores/undoStore";
+
+// Before anything renders, so every component picks up the recording task
+// actions.
+installTaskUndo();
+installUndoShortcuts();
 
 // Before first paint, so the app never flashes light on a dark-mode launch.
 // The color theme must be applied here too: App.css holds no token values.

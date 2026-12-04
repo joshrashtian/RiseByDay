@@ -6,6 +6,8 @@ import {
   IoArrowBack,
   IoCalendarClearOutline,
   IoCreateOutline,
+  IoExitOutline,
+  IoPeopleOutline,
   IoTrashOutline,
 } from "react-icons/io5";
 import { useShallow } from "zustand/react/shallow";
@@ -14,8 +16,11 @@ import { useProjectsStore } from "@/stores/projectsStore";
 import { useTasksStore } from "@/stores/tasksStore";
 import {
   PROJECTS_BASE_PATH,
+  PROJECT_ROLE_LABEL,
+  canManageProject,
   projectColor,
   projectProgress,
+  projectRole,
 } from "@/lib/projects";
 import { TasksWorkspace } from "./TasksWorkspace";
 import { ProjectProgressBar } from "./ProjectProgressBar";
@@ -57,6 +62,8 @@ export function TasksProjectDetailPage() {
   if (!project) return <Navigate to={PROJECTS_BASE_PATH} replace />;
 
   const color = projectColor(project);
+  const isOwner = canManageProject(project);
+  const role = projectRole(project);
   const commitName = () => {
     if (draftName.trim() && draftName.trim() !== project.name) {
       updateProject(project.id, { name: draftName });
@@ -81,6 +88,7 @@ export function TasksProjectDetailPage() {
             color={color}
             className="h-28 w-full rounded-2xl ring-1 ring-line/40 sm:h-36"
           >
+            {isOwner ? (
             <button
               type="button"
               onClick={() => openEdit(project)}
@@ -89,6 +97,7 @@ export function TasksProjectDetailPage() {
               <IoCreateOutline className="h-3.5 w-3.5" aria-hidden />
               {project.headerImage ? "Change cover" : "Add cover"}
             </button>
+            ) : null}
           </ProjectBanner>
           <div className="flex flex-wrap items-center gap-3">
 
@@ -104,11 +113,18 @@ export function TasksProjectDetailPage() {
                 }
               }}
               aria-label="Project name"
+              readOnly={!isOwner}
               className="min-w-0 flex-1 rounded-lg bg-transparent font-display text-3xl font-bold tracking-tight text-ink outline-none focus:bg-surface/40"
             />
             {project.archived ? (
               <span className="rounded-full bg-zinc-500/15 px-2.5 py-1 text-xs font-semibold text-muted">
                 Archived
+              </span>
+            ) : null}
+            {!isOwner ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                <IoPeopleOutline className="h-3.5 w-3.5" aria-hidden />
+                Shared · {PROJECT_ROLE_LABEL[role]}
               </span>
             ) : null}
           </div>
@@ -123,24 +139,28 @@ export function TasksProjectDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => openEdit(project)} className={chipClass}>
-              <IoCreateOutline className="h-3.5 w-3.5" aria-hidden />
-              Edit
-            </button>
+            {isOwner ? (
+              <button type="button" onClick={() => openEdit(project)} className={chipClass}>
+                <IoCreateOutline className="h-3.5 w-3.5" aria-hidden />
+                Edit
+              </button>
+            ) : null}
             {project.deadline ? (
               <span className={chipClass}>
                 <IoCalendarClearOutline className="h-3.5 w-3.5" aria-hidden />
                 Due {DateTime.fromJSDate(project.deadline).toFormat("ccc, LLL d")}
               </span>
             ) : null}
-            <button
-              type="button"
-              onClick={() => updateProject(project.id, { archived: !project.archived })}
-              className={chipClass}
-            >
-              <IoArchiveOutline className="h-3.5 w-3.5" aria-hidden />
-              {project.archived ? "Unarchive" : "Archive"}
-            </button>
+            {isOwner ? (
+              <button
+                type="button"
+                onClick={() => updateProject(project.id, { archived: !project.archived })}
+                className={chipClass}
+              >
+                <IoArchiveOutline className="h-3.5 w-3.5" aria-hidden />
+                {project.archived ? "Unarchive" : "Archive"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -158,8 +178,18 @@ export function TasksProjectDetailPage() {
                   : chipClass
               }
             >
-              <IoTrashOutline className="h-3.5 w-3.5" aria-hidden />
-              {confirmDelete ? "Delete project? Tasks are kept" : "Delete"}
+              {isOwner ? (
+                <IoTrashOutline className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <IoExitOutline className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {isOwner
+                ? confirmDelete
+                  ? "Delete project? Tasks are kept"
+                  : "Delete"
+                : confirmDelete
+                  ? "Leave project? Your tasks are kept"
+                  : "Leave"}
             </button>
           </div>
         </div>
