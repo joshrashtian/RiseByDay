@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import spotifyIcon from "@/assets/spotifysvg.svg";
@@ -9,6 +9,10 @@ import {
 } from "@/lib/integrations/spotify/config";
 import { formatListeningDuration } from "@/lib/integrations/spotify/history";
 import { useSpotifyStore } from "@/stores/spotifyStore";
+import {
+  selectSpotifyClientId,
+  useIntegrationsConfigStore,
+} from "@/stores/integrationsConfigStore";
 import Container from "@/ui/settings/Container";
 import SettingsHeader from "@/ui/settings/Header";
 import {
@@ -58,12 +62,11 @@ export function SpotifySection() {
     plays,
     lastSyncedAt,
     historyStartedAt,
-    clientIdOverride,
     isConnected,
     connect,
     disconnect,
     clearHistory,
-    setClientIdOverride,
+    setClientId,
     syncHistory,
   } = useSpotifyStore(
     useShallow((s) => ({
@@ -73,21 +76,27 @@ export function SpotifySection() {
       plays: s.plays,
       lastSyncedAt: s.lastSyncedAt,
       historyStartedAt: s.historyStartedAt,
-      clientIdOverride: s.clientIdOverride,
       isConnected: Boolean(s.tokens),
       connect: s.connect,
       disconnect: s.disconnect,
       clearHistory: s.clearHistory,
-      setClientIdOverride: s.setClientIdOverride,
+      setClientId: s.setClientId,
       syncHistory: s.syncHistory,
     })),
   );
 
-  const hasClientId = Boolean(resolveClientId(clientIdOverride));
+  // The user's own client ID, from integrations.json.
+  const ownClientId = useIntegrationsConfigStore(selectSpotifyClientId);
+  const hasClientId = Boolean(resolveClientId(ownClientId));
 
-  const [clientIdDraft, setClientIdDraft] = useState(clientIdOverride ?? "");
+  const [clientIdDraft, setClientIdDraft] = useState(ownClientId ?? "");
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // The file loads asynchronously (and reloads on focus): follow it.
+  useEffect(() => {
+    setClientIdDraft(ownClientId ?? "");
+  }, [ownClientId]);
   // The guide is only needed until there is a client ID to connect with.
   const [showGuide, setShowGuide] = useState(!hasClientId);
 
@@ -100,11 +109,16 @@ export function SpotifySection() {
     window.setTimeout(() => setCopied(false), 1600);
   };
 
-  const saveClientId = (event: React.FormEvent) => {
+  const saveClientId = async (event: React.FormEvent) => {
     event.preventDefault();
-    setClientIdOverride(clientIdDraft);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 1600);
+    setSaveError(null);
+    try {
+      await setClientId(clientIdDraft);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 1600);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Could not save.");
+    }
   };
 
   return (
@@ -259,7 +273,7 @@ export function SpotifySection() {
             <div className="flex items-center justify-between gap-4">
               <p className="flex items-center gap-2 text-sm text-ink">
                 <IoCheckmarkCircle className="size-4 shrink-0 text-emerald-500" aria-hidden />
-                {clientIdOverride?.trim()
+                {ownClientId
                   ? "Set up with your own Spotify app."
                   : hasEnvClientId()
                     ? "Already set up — nothing to do here."
@@ -341,7 +355,12 @@ export function SpotifySection() {
                     <strong className="font-semibold text-ink">Settings</strong>{" "}
                     page. It isn't a password, so it's safe to keep here.
                   </p>
-                  <form onSubmit={saveClientId} className="flex items-center gap-2">
+                  <p>
+                    Saved on this computer only, in{" "}
+                    <code className="font-mono">integrations.json</code> (see
+                    Settings → All Integrations).
+                  </p>
+                  <form onSubmit={(e) => void saveClientId(e)} className="flex items-center gap-2">
                     <label htmlFor={clientIdInputId} className="sr-only">
                       Client ID
                     </label>
@@ -358,6 +377,9 @@ export function SpotifySection() {
                       {saved ? "Saved!" : "Save"}
                     </Button>
                   </form>
+                  {saveError ? (
+                    <p className="text-xs text-red-600 dark:text-red-300">{saveError}</p>
+                  ) : null}
                 </Step>
               </ol>
 

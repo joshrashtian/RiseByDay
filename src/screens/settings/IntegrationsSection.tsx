@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import { IoChevronForward, IoDocumentTextOutline } from "react-icons/io5";
+import { IoChevronForward } from "react-icons/io5";
 import { FcGoogle } from "react-icons/fc";
 import { twMerge } from "tailwind-merge";
 import spotifyIcon from "@/assets/spotifysvg.svg";
@@ -11,6 +11,11 @@ import {
   useCalendarIntegrationsStore,
 } from "@/stores/calendarIntegrationsStore";
 import { useSpotifyStore } from "@/stores/spotifyStore";
+import {
+  selectHevyApiKey,
+  useIntegrationsConfigStore,
+} from "@/stores/integrationsConfigStore";
+import { IntegrationsConfigEditor } from "@/components/settings/IntegrationsConfigEditor";
 import { CanvasLmsIcon } from "@/ui/icons/CanvasLmsIcon";
 import Container from "@/ui/settings/Container";
 import SettingsHeader from "@/ui/settings/Header";
@@ -29,7 +34,6 @@ type IntegrationCard = {
   section: SettingsSection;
 };
 
-const HAS_HEVY_API_KEY = Boolean(import.meta.env.VITE_HEVY_API);
 
 function relative(iso: string | number | undefined): string | null {
   if (iso === undefined) return null;
@@ -56,10 +60,7 @@ export function IntegrationsSection() {
   const google = useCalendarIntegrationsStore((s) => s.google);
   const googleStatus = useCalendarIntegrationsStore((s) => s.googleStatus);
   const googleError = useCalendarIntegrationsStore((s) => s.googleError);
-  const lastIcsImportAt = useCalendarIntegrationsStore((s) => s.lastIcsImportAt);
-  const lastIcsImportCount = useCalendarIntegrationsStore(
-    (s) => s.lastIcsImportCount,
-  );
+  const hasHevyKey = useIntegrationsConfigStore((s) => Boolean(selectHevyApiKey(s)));
   const canvasFeedUrl = useCalendarIntegrationsStore((s) => s.canvasFeedUrl);
   const canvasLastSyncedAt = useCalendarIntegrationsStore(
     (s) => s.canvasLastSyncedAt,
@@ -123,10 +124,10 @@ export function IntegrationsSection() {
       icon: <HevyLogo />,
       section: "hevy",
             local: true,
-      state: HAS_HEVY_API_KEY ? "connected" : "off",
-      detail: HAS_HEVY_API_KEY
-        ? "Using the API key from the build."
-        : "Needs a Hevy Pro API key.",
+      state: hasHevyKey ? "connected" : "off",
+      detail: hasHevyKey
+        ? "Using your API key from integrations.json."
+        : "Needs your own Hevy Pro API key.",
     },
   ];
 
@@ -219,6 +220,8 @@ export function IntegrationsSection() {
           ))}
         </ul>
       </Container>
+
+      <IntegrationsConfigEditor />
     </div>
   );
 }

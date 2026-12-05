@@ -1,9 +1,10 @@
-import { createHevyClient, HevyError, type Workout } from "hevy-javascript";
+import { HevyError, type Workout } from "hevy-javascript";
+import { getHevyClient } from "@/stores/hevyStore";
+import { selectHevyApiKey, useIntegrationsConfigStore } from "@/stores/integrationsConfigStore";
 import { useEffect, useMemo, useState } from "react";
 import { FaWeightScale } from "react-icons/fa6";
 import { motion } from "framer-motion";
 
-const HEVY_API_KEY = import.meta.env.VITE_HEVY_API as string | undefined;
 
 const isSameDay = (iso: string | undefined, date: Date) => {
   if (!iso) return false;
@@ -16,10 +17,9 @@ const isSameDay = (iso: string | undefined, date: Date) => {
 };
 
 const HevyWidget = ({ date, onActiveChange }: { date: Date, onActiveChange: (e: boolean) => void }) => {
-  const hevy = useMemo(
-    () => (HEVY_API_KEY ? createHevyClient({ apiKey: HEVY_API_KEY }) : null),
-    [],
-  );
+  const apiKey = useIntegrationsConfigStore(selectHevyApiKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const hevy = useMemo(() => getHevyClient(), [apiKey]);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [error, setError] = useState<string | null>(null);
   const dayKey = date.toDateString();
@@ -61,7 +61,7 @@ const HevyWidget = ({ date, onActiveChange }: { date: Date, onActiveChange: (e: 
     }, [workouts, onActiveChange])
 
   if (isLoading) return;
-  if (!hevy) return <p>Set VITE_HEVY_API in .env to show workouts.</p>;
+  if (!hevy) return <p>Add your Hevy API key in Settings → Hevy to show workouts.</p>;
 
   if (error) return;
   if (workouts.length === 0) return;

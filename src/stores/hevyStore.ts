@@ -1,9 +1,13 @@
 import { createHevyClient, HevyError, type Workout } from "hevy-javascript";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  getHevyApiKey,
+  selectHevyApiKey,
+  useIntegrationsConfigStore,
+} from "@/stores/integrationsConfigStore";
 
 const STORAGE_KEY = "risebyday-hevy";
-const HEVY_API_KEY = import.meta.env.VITE_HEVY_API as string | undefined;
 
 /** The API caps pageSize at 10. */
 const PAGE_SIZE = 10;
@@ -14,7 +18,10 @@ const REFRESH_INTERVAL_MS = 5 * 60_000;
 /** Bounds the persisted log, which lives in localStorage. */
 const MAX_STORED_WORKOUTS = 500;
 
-export const HEVY_ENABLED = Boolean(HEVY_API_KEY);
+/** True once the user has put a Hevy API key in integrations.json. */
+export function useHevyEnabled(): boolean {
+  return useIntegrationsConfigStore((s) => Boolean(selectHevyApiKey(s)));
+}
 
 /** What the calendar needs from a Hevy workout: no per-set detail. */
 export type HevyWorkoutSummary = {
@@ -41,7 +48,18 @@ function summarize(w: Workout): HevyWorkoutSummary | null {
   };
 }
 
-const client = HEVY_API_KEY ? createHevyClient({ apiKey: HEVY_API_KEY }) : null;
+/** One client per key; rebuilt when the key in integrations.json changes. */
+let cachedClient: { key: string; client: ReturnType<typeof createHevyClient> } | null =
+  null;
+
+export function getHevyClient(): ReturnType<typeof createHevyClient> | null {
+  const key = getHevyApiKey();
+  if (!key) return null;
+  if (cachedClient?.key !== key) {
+    cachedClient = { key, client: createHevyClient({ apiKey: key }) };
+  }
+  return cachedClient.client;
+}
 
 type HevyState = {
   workouts: HevyWorkoutSummary[];
@@ -52,6 +70,8 @@ type HevyState = {
   error: string | null;
   /** Loads every workout starting at or after `sinceIso`. */
   ensureCovered: (sinceIso: string) => Promise<void>;
+  /** Forgets cached workouts (the key, so maybe the account, changed). */
+  reset: () => void;
 };
 
 export const useHevyStore = create<HevyState>()(
@@ -63,7 +83,11 @@ export const useHevyStore = create<HevyState>()(
       syncing: false,
       error: null,
 
+      reset: () =>
+        set({ workouts: [], coveredSince: null, lastSyncedAt: null, error: null }),
+
       ensureCovered: async (sinceIso) => {
+        const client = getHevyClient();
         if (!client || get().syncing) return;
         const sinceMs = Date.parse(sinceIso);
         const { coveredSince, lastSyncedAt } = get();
@@ -136,3 +160,20 @@ export const useHevyStore = create<HevyState>()(
     },
   ),
 );
+
+// A different key may be a different Hevy account: drop the old workouts.
+// Skips the first load, which only reads the key the cache was made with.
+let lastKey: string | undefined;
+let keySeen = false;
+useIntegrationsConfigStore.subscribe((state) => {
+  if (!state.loaded) return;
+  const key = selectHevyApiKey(state);
+  if (!keySeen) {
+    keySeen = true;
+    lastKey = key;
+    return;
+  }
+  if (key === lastKey) return;
+  lastKey = key;
+  useHevyStore.getState().reset();
+});

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod canvas_feed;
 mod google_calendar_oauth;
+mod integrations_config;
 mod notis;
 mod oauth_loopback;
 mod open_cognition_macro;
@@ -54,6 +55,9 @@ fn main() {
             user_themes::delete_user_theme,
             user_themes::open_user_themes_folder,
             user_themes::create_new_theme,
+            integrations_config::read_integrations_config,
+            integrations_config::write_integrations_config,
+            integrations_config::reveal_integrations_config,
             user_sounds::list_user_sounds,
             user_sounds::read_user_sound,
             user_sounds::save_user_sound,

@@ -55,7 +55,7 @@ import {
   workoutsForDay,
 } from "./HevyWorkoutRail";
 import {
-  HEVY_ENABLED,
+  useHevyEnabled,
   useHevyStore,
   type HevyWorkoutSummary,
 } from "@/stores/hevyStore";
@@ -944,15 +944,16 @@ export function WeekView({
     return map;
   }, [spotifyPlays, rangeStartIso, safeDayCount]);
 
+  const hevyEnabled = useHevyEnabled();
   const hevyWorkouts = useHevyStore((s) => s.workouts);
   const ensureHevyCovered = useHevyStore((s) => s.ensureCovered);
   useEffect(() => {
-    if (!HEVY_ENABLED || !rangeStartIso) return;
+    if (!hevyEnabled || !rangeStartIso) return;
     void ensureHevyCovered(rangeStartIso);
-  }, [ensureHevyCovered, rangeStartIso]);
+  }, [hevyEnabled, ensureHevyCovered, rangeStartIso]);
   const workoutsByDay = useMemo(() => {
     const map = new Map<string, HevyWorkoutSummary[]>();
-    if (!HEVY_ENABLED || hevyWorkouts.length === 0) return map;
+    if (!hevyEnabled || hevyWorkouts.length === 0) return map;
     const first = DateTime.fromISO(rangeStartIso ?? "");
     for (let i = 0; i < safeDayCount; i++) {
       const day = first.plus({ days: i });
@@ -960,7 +961,7 @@ export function WeekView({
       if (list.length > 0) map.set(day.toISODate() ?? "", list);
     }
     return map;
-  }, [hevyWorkouts, rangeStartIso, safeDayCount]);
+  }, [hevyEnabled, hevyWorkouts, rangeStartIso, safeDayCount]);
 
   const getNowMinute = () => {
     const now = DateTime.local();

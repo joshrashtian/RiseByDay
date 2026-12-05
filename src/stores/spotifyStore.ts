@@ -15,6 +15,10 @@ import {
 } from "@/lib/integrations/spotify/api";
 import { resolveClientId } from "@/lib/integrations/spotify/config";
 import {
+  getSpotifyClientId,
+  useIntegrationsConfigStore,
+} from "@/stores/integrationsConfigStore";
+import {
   latestPlayedAtMs,
   mergePlays,
 } from "@/lib/integrations/spotify/history";
@@ -57,8 +61,6 @@ export type SpotifyStatus =
   | "error";
 
 type SpotifyState = {
-  /** Optional override for `VITE_SPOTIFY_CLIENT_ID`, set in Settings. */
-  clientIdOverride?: string;
   tokens?: SpotifyTokens;
   account?: SpotifyAccount;
   /**
@@ -75,7 +77,8 @@ type SpotifyState = {
   nowPlaying?: SpotifyNowPlaying | null;
   isSyncing: boolean;
 
-  setClientIdOverride: (clientId: string) => void;
+  /** Saves the user's own client ID to integrations.json. */
+  setClientId: (clientId: string) => Promise<void>;
   connect: () => Promise<void>;
   disconnect: () => void;
   clearHistory: () => void;
@@ -83,6 +86,22 @@ type SpotifyState = {
   /** Cheap single-endpoint refresh of `nowPlaying`, safe to poll often. */
   syncNowPlaying: () => Promise<void>;
 };
+
+/** The client ID older versions kept in this store's localStorage. */
+let legacyClientId: string | undefined;
+
+/** Moves a client ID saved by an older version into integrations.json, once.
+ * Run after the config has loaded. */
+export async function migrateLegacySpotifyClientId(): Promise<void> {
+  const legacy = legacyClientId;
+  legacyClientId = undefined;
+  if (!legacy || getSpotifyClientId()) return;
+  try {
+    await useIntegrationsConfigStore.getState().setValue("spotify", "clientId", legacy);
+  } catch (err) {
+    console.error("Could not move the Spotify client ID into integrations.json", err);
+  }
+}
 
 /** Serialises refreshes so parallel callers cannot burn the rotated token. */
 let refreshInFlight: Promise<SpotifyTokens> | null = null;
@@ -92,11 +111,11 @@ export const useSpotifyStore = create<SpotifyState>()(
     (set, get) => {
       /** Returns a live access token, refreshing (and rotating) if needed. */
       async function ensureAccessToken(): Promise<string> {
-        const { tokens, clientIdOverride } = get();
+        const { tokens } = get();
         if (!tokens) throw new SpotifyAuthError("Spotify is not connected.");
         if (Date.now() < tokens.expiresAt) return tokens.accessToken;
 
-        const clientId = resolveClientId(clientIdOverride);
+        const clientId = resolveClientId(getSpotifyClientId());
         if (!clientId) throw new SpotifyAuthError("Missing Spotify client ID.");
 
         refreshInFlight ??= refreshAccessToken({
@@ -120,13 +139,13 @@ export const useSpotifyStore = create<SpotifyState>()(
         isSyncing: false,
         nowPlaying: null,
 
-        setClientIdOverride: (clientId) =>
-          set({ clientIdOverride: clientId.trim() || undefined }),
+        setClientId: (clientId) =>
+          useIntegrationsConfigStore.getState().setValue("spotify", "clientId", clientId),
 
         connect: async () => {
           if (get().status === "connecting") return;
 
-          const clientId = resolveClientId(get().clientIdOverride);
+          const clientId = resolveClientId(getSpotifyClientId());
           if (!clientId) {
             set({
               status: "error",
@@ -274,7 +293,6 @@ export const useSpotifyStore = create<SpotifyState>()(
       name: STORAGE_KEY,
       // Transient fields are recomputed on launch; only durable state persists.
       partialize: (state) => ({
-        clientIdOverride: state.clientIdOverride,
         tokens: state.tokens,
         account: state.account,
         plays: state.plays,
@@ -283,6 +301,13 @@ export const useSpotifyStore = create<SpotifyState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (state?.tokens) state.status = "connected";
+        // Captured before the next persist write drops it; see
+        // migrateLegacySpotifyClientId.
+        const legacy = (state as { clientIdOverride?: unknown } | undefined)
+          ?.clientIdOverride;
+        if (typeof legacy === "string" && legacy.trim()) {
+          legacyClientId = legacy.trim();
+        }
       },
     },
   ),

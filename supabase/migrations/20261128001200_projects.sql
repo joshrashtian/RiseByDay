@@ -327,6 +327,9 @@ alter table public.project_members replica identity full;
 
 -- ── Housekeeping ──────────────────────────────────────────────────────────
 -- Hard-deleting a project cascades to its tasks and members.
+-- 0700 enables pg_cron too; repeated here so this file runs on its own.
+
+create extension if not exists pg_cron;
 
 select cron.schedule(
   'purge-project-tombstones',
