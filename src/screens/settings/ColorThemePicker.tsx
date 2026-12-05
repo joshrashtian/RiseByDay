@@ -159,7 +159,7 @@ export function ColorThemePicker() {
 }
 
 /** A miniature app window: sidebar, a card with tasks, an accent button. */
-function ThemePreview({
+export function ThemePreview({
   theme,
   mode,
 }: {

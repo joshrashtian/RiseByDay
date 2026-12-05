@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useAuthStore } from "@/stores/authStore";
+import { IoKey, IoKeyOutline, IoMail } from "react-icons/io5";
 
 export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
   const uid = useId();
@@ -36,12 +37,12 @@ export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
 
   return (
     <form onSubmit={onSubmit} className="p-4 space-y-3">
-      <h2 className="text-lg font-semibold">
-        {mode === "signUp" ? "Sign up" : "Sign in"}
+      <h2 className="text-2xl font-semibold">
+        {mode === "signUp" ? "Sign Up" : "Sign In"}
       </h2>
 
       <div className="space-y-1">
-        <label htmlFor={emailId}>Email</label>
+        <label className="font-ppneue flex flex-row gap-1 items-center" htmlFor={emailId}><IoMail /> Email</label>
         <input
           id={emailId}
           type="email"
@@ -49,12 +50,12 @@ export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full border rounded px-2 py-1"
+          className="w-full border border-zinc-200 bg-surface/60 rounded px-2 py-1"
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={passwordId}>Password</label>
+        <label className="font-ppneue flex flex-row gap-1 items-center" htmlFor={passwordId}><IoKey /> Password</label>
         <input
           id={passwordId}
           type="password"
@@ -63,7 +64,7 @@ export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
           autoComplete={mode === "signUp" ? "new-password" : "current-password"}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full border rounded px-2 py-1"
+          className="w-full border border-zinc-200 bg-surface/60 rounded px-2 py-1"
         />
       </div>
 

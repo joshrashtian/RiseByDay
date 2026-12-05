@@ -8,6 +8,7 @@ mod open_cognition_macro;
 mod spotify_oauth;
 mod user_sounds;
 mod user_themes;
+mod welcome;
 
 use tauri::{
     menu::{AboutMetadata, AboutMetadataBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
@@ -63,8 +64,10 @@ fn main() {
             user_sounds::save_user_sound,
             user_sounds::delete_user_sound,
             user_sounds::open_user_sounds_folder,
+            welcome::finish_welcome,
         ])
         .setup(|app| {
+            welcome::open_on_launch(app.handle())?;
             notis::start_scheduler(app.handle().clone());
             #[cfg(desktop)]
             open_cognition_macro::register_shortcut(app.handle())?;

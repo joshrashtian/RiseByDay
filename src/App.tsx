@@ -12,6 +12,8 @@ import { IoClose } from "react-icons/io5";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "./lib/tauriEnv";
 import SignInScreen from "./screens/SignInScreen";
+import WelcomeScreen from "./screens/welcome/WelcomeScreen";
+import { isWelcomeWindow } from "./lib/welcome";
 import CognitionWindowScreen from "./screens/CognitionWindowScreen";
 import TaskWindowScreen from "./screens/TaskWindowScreen";
 import { TASK_WINDOW_PREFIX } from "./lib/taskWindow";
@@ -64,6 +66,7 @@ const isTaskWindow = isTauri()
 if (isCognitionWindow) document.documentElement.dataset.window = "cognition";
 
 export default function App() {
+  if (isWelcomeWindow) return <WelcomeScreen />;
   if (isSignInWindow) return <SignInScreen />;
   if (isCognitionWindow) return <CognitionWindowScreen />;
   if (isTaskWindow) return <TaskWindowScreen />;

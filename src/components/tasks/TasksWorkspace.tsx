@@ -198,7 +198,13 @@ export function TasksWorkspace({
   const visibleTasks = useMemo(
     () =>
       userTasks.filter((t) => {
-        if (statusFilter !== "history" && isCompletedTaskFromPreviousDay(t)) {
+        // Projects keep their completed tasks; elsewhere, tasks finished on a
+        // previous day drop out of the default views.
+        if (
+          !projectId &&
+          statusFilter !== "history" &&
+          isCompletedTaskFromPreviousDay(t)
+        ) {
           return false;
         }
         if (statusFilter === "history" && !isHistoricalTask(t)) return false;
@@ -223,6 +229,7 @@ export function TasksWorkspace({
       categoryFilters,
       dueTodayOnly,
       statusFilter,
+      projectId,
     ],
   );
 
