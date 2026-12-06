@@ -44,6 +44,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             open_cognition_macro::open_cognition_bar,
             open_cognition_macro::hide_cognition_bar,
+            open_cognition_macro::set_quick_task_shortcut_enabled,
             spotify_oauth::spotify_oauth_listen,
             canvas_feed::fetch_canvas_feed,
             google_calendar_oauth::google_oauth_listen,

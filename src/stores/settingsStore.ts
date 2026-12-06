@@ -89,6 +89,8 @@ type SettingsState = {
   customSounds: CustomSound[];
   blockConfigs: BlockConfig[];
   categoryConfigs: CategoryConfig[];
+  /** Optional app surfaces the user can switch off in Settings → Features. */
+  features: FeatureToggles;
 
   setTheme: (theme: ThemePreference) => void;
   setColorTheme: (id: string) => void;
@@ -117,6 +119,22 @@ type SettingsState = {
   removeCustomSound: (id: string) => void;
   setBlockConfigs: (configs: BlockConfig[]) => void;
   setCategoryConfigs: (configs: CategoryConfig[]) => void;
+  setFeatures: (partial: Partial<FeatureToggles>) => void;
+};
+
+export type FeatureToggles = {
+  /** Show the Home screen. When off, "/" redirects to Tasks and the nav item is hidden. */
+  homeScreen: boolean;
+  /** Global Alt+R shortcut that opens the quick-task bar from anywhere in macOS. */
+  quickTaskShortcut: boolean;
+  /** Weather badge on Home. When off, no location lookup or forecast request is made. */
+  weather: boolean;
+};
+
+export const DEFAULT_FEATURES: FeatureToggles = {
+  homeScreen: true,
+  quickTaskShortcut: true,
+  weather: true,
 };
 
 const DEFAULT_SIDEBAR: SidebarState = {
@@ -298,6 +316,7 @@ export const useSettingsStore = create<SettingsState>()(
       customSounds: [],
       blockConfigs: [],
       categoryConfigs: [],
+      features: DEFAULT_FEATURES,
 
       setTheme: (theme) => {
         applyTheme(theme);
@@ -394,6 +413,8 @@ export const useSettingsStore = create<SettingsState>()(
         }),
       setBlockConfigs: (configs) => set({ blockConfigs: configs }),
       setCategoryConfigs: (configs) => set({ categoryConfigs: configs }),
+      setFeatures: (partial) =>
+        set((s) => ({ features: { ...s.features, ...partial } })),
     }),
     {
       name: SETTINGS_STORAGE_KEY,
@@ -416,6 +437,7 @@ export const useSettingsStore = create<SettingsState>()(
         ),
         blockConfigs: state.blockConfigs,
         categoryConfigs: state.categoryConfigs,
+        features: state.features,
       }),
       merge: (persisted, current) => {
         const p = persisted as Partial<SettingsState> | undefined;
@@ -433,6 +455,7 @@ export const useSettingsStore = create<SettingsState>()(
             motionLevel: normalizeMotionLevel(p.motionLevel),
             calendarDensity: normalizeCalendarDensity(p.calendarDensity),
             audioPrefs: normalizeSettingsAudio(p.audioPrefs, customSounds),
+            features: { ...DEFAULT_FEATURES, ...(p.features ?? {}) },
           } as SettingsState;
         }
         const previousSettings = readLegacySettingsState();

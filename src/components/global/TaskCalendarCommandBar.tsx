@@ -7,7 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { DateTime } from "luxon";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   IoArrowUp,
@@ -501,76 +501,77 @@ export function TaskCalendarCommandBar({
           />
         ) : null}
 
-        <div className=" rounded-2xl border bg-surface/60 backdrop-blur-2xl drop-shadow-2xl">
-          {(isTaskInput || isCommandInput) && (
-            <div className="px-5 pt-4 pb-3">
-              {isTaskInput && (
-                <div className="mb-2.5 flex items-center gap-1.5">
-                  <span
-                    className={`h-2 w-2 rounded-full ${isUnderstood ? "bg-emerald-500" : "bg-amber-400"}`}
-                  />
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-[0.12em] ${isUnderstood ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}
-                  >
-                    Cognition · {isUnderstood ? "Understood" : "Parsing…"}
-                  </span>
-                </div>
-              )}
-
-              <motion.p
-                className={`font-display text-sm font-bold italic leading-snug ${
-                  isCommandInput
-                    ? feedback?.tone === "error"
-                      ? "text-rose-600 dark:text-rose-400"
-                      : feedback?.tone === "success"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-muted"
-                    : "text-ink"
-                }`}
+        <motion.div
+          layout
+          transition={{ layout: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
+          style={{ borderRadius: 16 }}
+          className="relative overflow-hidden border border-slate-300 bg-surface/60 backdrop-blur-2xl drop-shadow-2xl"
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {(isTaskInput || isCommandInput) && (
+              <motion.div
+                key="summary"
+                layout="position"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                className="px-5 pt-4 pb-3"
               >
-                {isCommandInput
-                  ? (feedback?.text.split("").map((c, i) => (
-                      <motion.span
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        key={i}
-                      >
-                        {c}
-                      </motion.span>
-                    )) ?? "Type a command…")
-                  : summary.split("").map((c, i) => (
-                      <motion.span
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.01 }}
-                        key={i}
-                        className="z-50"
-                      >
-                        {c}
-                      </motion.span>
-                    ))}
-              </motion.p>
+                <motion.p
+                  className={`font-display text-sm font-bold italic leading-snug ${
+                    isCommandInput
+                      ? feedback?.tone === "error"
+                        ? "text-rose-600 dark:text-rose-400"
+                        : feedback?.tone === "success"
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-muted"
+                      : "text-ink"
+                  }`}
+                >
+                  {isCommandInput
+                    ? (feedback?.text.split("").map((c, i) => (
+                        <motion.span
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          key={i}
+                        >
+                          {c}
+                        </motion.span>
+                      )) ?? "Type a command…")
+                    : summary.split("").map((c, i) => (
+                        <motion.span
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.01 }}
+                          key={i}
+                        >
+                          {c}
+                        </motion.span>
+                      ))}
+                </motion.p>
 
-              {isTaskInput && tokenHints.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {tokenHints.map((hint, i) => {
-                    const config = getPillConfig(hint);
-                    return (
-                      <span
-                        key={`${hint.key}-${i}`}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${config.className}`}
-                      >
-                        {config.icon}
-                        {config.label}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+                {isTaskInput && tokenHints.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {tokenHints.map((hint, i) => {
+                      const config = getPillConfig(hint);
+                      return (
+                        <span
+                          key={`${hint.key}-${i}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${config.className}`}
+                        >
+                          {config.icon}
+                          {config.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <div
+          <motion.div
+            layout="position"
             className={`flex items-center gap-2 px-5 ${isTaskInput ? "border-t border-line py-3" : "py-3"}`}
           >
             {inputIcon}
@@ -611,22 +612,29 @@ export function TaskCalendarCommandBar({
             >
               <IoArrowUp className="h-4 w-4" />
             </button>
-          </div>
+          </motion.div>
 
-          {!isTaskInput && !isCommandInput && feedback && (
-            <p
-              className={`px-5 pb-3 font-eudoxus text-xs font-semibold italic ${
-                feedback.tone === "error"
-                  ? "text-rose-600 dark:text-rose-400"
-                  : feedback.tone === "success"
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-muted"
-              }`}
-            >
-              {feedback.text}
-            </p>
-          )}
-        </div>
+          <AnimatePresence mode="popLayout" initial={false}>
+            {!isTaskInput && !isCommandInput && feedback && (
+              <motion.p
+                key="feedback"
+                layout="position"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className={`px-5 pb-3 font-eudoxus text-xs font-semibold italic ${
+                  feedback.tone === "error"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : feedback.tone === "success"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-muted"
+                }`}
+              >
+                {feedback.text}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </motion.div>
       </form>
     </div>
   );

@@ -39,6 +39,8 @@ import { PomodoroTicker } from "./components/global/PomodoroTicker";
 import { PomodoroLinkedTaskSync } from "./components/global/PomodoroLinkedTaskSync";
 import { TasksSyncEngine } from "./components/global/TasksSyncEngine";
 import { useAppZoom } from "./hooks/useAppZoom";
+import { useQuickTaskShortcutSync } from "./hooks/useQuickTaskShortcutSync";
+import { useSettingsStore } from "./stores/settingsStore";
 import { useAppTheme } from "./hooks/useAppTheme";
 import { useUserThemesSync } from "./hooks/useUserThemesSync";
 import { useUserSoundsSync } from "./hooks/useUserSoundsSync";
@@ -76,6 +78,8 @@ export default function App() {
   const { togglePanel } = useRightPanel();
   useMenuNavigation();
   useAppZoom();
+  useQuickTaskShortcutSync();
+  const homeScreenEnabled = useSettingsStore((s) => s.features.homeScreen);
   useAppTheme();
   useUserThemesSync();
   useUserSoundsSync();
@@ -177,9 +181,13 @@ export default function App() {
             <Route
               path="/"
               element={
-                <AnimatedPage>
-                  <HomeScreen />
-                </AnimatedPage>
+                homeScreenEnabled ? (
+                  <AnimatedPage>
+                    <HomeScreen />
+                  </AnimatedPage>
+                ) : (
+                  <Navigate to="/tasks" replace />
+                )
               }
             />
             <Route

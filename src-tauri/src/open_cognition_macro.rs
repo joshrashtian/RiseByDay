@@ -45,8 +45,30 @@ pub fn hide_cognition_bar(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn quick_task_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::ALT), Code::KeyR)
+}
+
+/// Turns the global Alt+R quick-task shortcut on or off (Settings → Features).
+/// Idempotent: the frontend calls it on launch to apply the saved preference.
+#[tauri::command]
+pub fn set_quick_task_shortcut_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let shortcut = quick_task_shortcut();
+    let gs = app.global_shortcut();
+    let registered = gs.is_registered(shortcut);
+    if enabled && !registered {
+        gs.register(shortcut).map_err(|e| e.to_string())?;
+    } else if !enabled && registered {
+        gs.unregister(shortcut).map_err(|e| e.to_string())?;
+        if let Some(win) = app.get_webview_window(LABEL) {
+            let _ = win.hide();
+        }
+    }
+    Ok(())
+}
+
 pub fn register_shortcut(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyR);
+    let shortcut = quick_task_shortcut();
 
     app.plugin(
         tauri_plugin_global_shortcut::Builder::new()

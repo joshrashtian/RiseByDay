@@ -1,10 +1,11 @@
 import { useSettings } from "@/providers/SettingsProvider";
-import { NON_HOME_SECTIONS } from "./sections";
+import { useVisibleSections } from "./sections";
 import SettingsHeader from "@/ui/settings/Header";
 import Container from "@/ui/settings/Container";
 
 export default function HomeSection() {
   const { navigate } = useSettings();
+  const { nonHome: NON_HOME_SECTIONS } = useVisibleSections();
 
   return (
     <div className="space-y-5">

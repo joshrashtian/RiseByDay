@@ -212,6 +212,17 @@ function CalendarMainPage() {
   }, [focus]);
 
   const title = useMemo(() => {
+    // Compact headers get short titles so they never clip mid-word.
+    if (compactHeader) {
+      if (mode === "month") return monthRef.toFormat("MMM yyyy");
+      if (mode === "week") return `Week ${focus.startOf("week").weekNumber}`;
+      if (mode === "day") return focus.toFormat("ccc, d MMM");
+      const days = mode === "custom" ? Math.max(1, customDayCount) : 3;
+      const end = focus.plus({ days: days - 1 });
+      return focus.month !== end.month
+        ? `${focus.toFormat("d MMM")}–${end.toFormat("d MMM")}`
+        : `${focus.toFormat("d")}–${end.toFormat("d MMM")}`;
+    }
     if (mode === "month") return monthRef.toFormat("MMMM yyyy");
     if (mode === "week") {
       const weekStart = focus.startOf("week");
@@ -231,7 +242,7 @@ function CalendarMainPage() {
       return `${focus.toFormat("d MMM")} – ${end.toFormat("d MMM yyyy")}`;
     }
     return `${focus.toFormat("d")}–${end.toFormat("d MMM yyyy")}`;
-  }, [mode, focus, monthRef, customDayCount]);
+  }, [mode, focus, monthRef, customDayCount, compactHeader]);
 
   const goPrev = () => {
     setFocus((f) => {
@@ -274,7 +285,7 @@ function CalendarMainPage() {
           <AnimatePresence mode="wait">
             <motion.p
               key={title}
-              className="min-w-0 flex flex-row truncate z-50 font-display text-2xl font-semibold text-ink"
+              className="min-w-0 flex flex-row overflow-hidden whitespace-nowrap z-50 font-display text-2xl font-semibold text-ink"
               initial="hidden"
               animate="visible"
               exit="hidden"
@@ -302,7 +313,11 @@ function CalendarMainPage() {
             </motion.p>
           </AnimatePresence>
 
-          <div className="flex absolute left-1/2 -translate-x-1/2 items-center gap-0.5 rounded-full  bg-surface/60 p-1 backdrop-blur-sm">
+          <div
+            className={`flex shrink-0 items-center gap-0.5 rounded-full bg-surface/60 p-1 backdrop-blur-sm ${
+              compactHeader ? "ml-auto" : "absolute left-1/2 -translate-x-1/2"
+            }`}
+          >
             {!compactHeader &&
               primaryModes.map(({ id, label }) => (
                 <motion.button
@@ -350,7 +365,7 @@ function CalendarMainPage() {
           </div>
 
           {/* Right: date picker + nav */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {(mode === "month" || mode === "week") && (
               <CalendarFilterMenu
                 tasks={tasks}
@@ -361,10 +376,14 @@ function CalendarMainPage() {
             )}
             <Link
               to={{ pathname: CALENDAR_BLOCKS_PATH, search: location.search }}
-              className="flex items-center gap-1.5 rounded-full border border-line/80 bg-surface/60 px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:text-ink"
+              aria-label="Blocks"
+              title="Blocks"
+              className={`flex items-center gap-1.5 rounded-full border border-line/80 bg-surface/60 py-1.5 text-xs font-semibold text-muted transition-colors hover:text-ink ${
+                compactHeader ? "px-2" : "px-3"
+              }`}
             >
               <IoGrid className="h-3.5 w-3.5" aria-hidden />
-              Blocks
+              {!compactHeader && "Blocks"}
             </Link>
             <DatePicker
               value={pickerValue}

@@ -128,6 +128,7 @@ const SideBar = ({
   const pinnedPanelIds = useSettingsStore((s) => s.pinnedToolkitPanels);
   const sidebarState = useSettingsStore((s) => s.sidebar);
   const setSidebarState = useSettingsStore((s) => s.setSidebar);
+  const homeScreenEnabled = useSettingsStore((s) => s.features.homeScreen);
 
   const appDefaultNavItems = useMemo(
     () => [
@@ -321,9 +322,21 @@ const SideBar = ({
 
   const showLabel =
     sidebarOpen && !isRail && resolvedWidth >= LABEL_REVEAL_WIDTH;
+  // Hidden (not removed) so its saved position survives toggling it back on.
+  const visibleTaskItems = homeScreenEnabled
+    ? taskItems
+    : taskItems.filter((item) => item.link !== "/");
+  const reorderTaskItems = (next: SidebarNavItem[]) => {
+    if (homeScreenEnabled) return setTaskItems(next);
+    const homeIndex = taskItems.findIndex((item) => item.link === "/");
+    if (homeIndex === -1) return setTaskItems(next);
+    const merged = [...next];
+    merged.splice(homeIndex, 0, taskItems[homeIndex]);
+    setTaskItems(merged);
+  };
   const activeItems =
     sidebarMode === "tasks"
-      ? taskItems
+      ? visibleTaskItems
       : sidebarMode === "social"
         ? socialItems
         : appItems;
@@ -402,7 +415,7 @@ const SideBar = ({
                   values={activeItems}
                   onReorder={
                     sidebarMode === "tasks"
-                      ? setTaskItems
+                      ? reorderTaskItems
                       : sidebarMode === "social"
                         ? setSocialItems
                         : setAppItems

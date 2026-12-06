@@ -7,10 +7,13 @@ import {
   IoVolumeHighOutline,
   IoLayersOutline,
   IoGridOutline,
+  IoFlashOutline,
 } from "react-icons/io5";
 import spotifyIcon from "@/assets/spotifysvg.svg";
 import { HevyLogo } from "@/components/foundations/logos/HevyLogo";
+import { useMemo } from "react";
 import { SPOTIFY_ENABLED } from "@/lib/featureFlags";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { CanvasLmsIcon } from "@/ui/icons/CanvasLmsIcon";
 
 export type SettingsSection =
@@ -22,6 +25,7 @@ export type SettingsSection =
   | "integrations"
   | "connected-calendars"
   | "calendar"
+  | "features"
   | "canvas"
   | "spotify"
   | "hevy"
@@ -79,6 +83,13 @@ const ALL_SECTIONS: SectionMeta[] = [
     description: "Create and manage task categories",
     icon: <IoColorPaletteOutline />,
     group: "personalize",
+  },
+  {
+    id: "features",
+    label: "Features",
+    description: "Turn parts of the app on or off",
+    icon: <IoFlashOutline />,
+    group: "general",
   },
   {
     id: "calendar",
@@ -152,3 +163,21 @@ export const NON_HOME_SECTIONS = SECTIONS.filter((s) => s.id !== "home");
 
 export const getSectionMeta = (id: SettingsSection): SectionMeta | undefined =>
   SECTIONS.find((s) => s.id === id);
+
+/** Sections whose feature is switched off in Settings → Features are hidden from the nav. */
+export function useVisibleSections() {
+  const weatherEnabled = useSettingsStore((s) => s.features.weather);
+  return useMemo(() => {
+    const sections = SECTIONS.filter(
+      (s) => weatherEnabled || s.id !== "weather",
+    );
+    return {
+      sections,
+      grouped: GROUPS.map((group) => ({
+        ...group,
+        sections: sections.filter((s) => s.group === group.id),
+      })).filter((g) => g.sections.length > 0),
+      nonHome: sections.filter((s) => s.id !== "home"),
+    };
+  }, [weatherEnabled]);
+}

@@ -1,5 +1,6 @@
 import { WeatherBadge } from "./WeatherBadge";
 import { useWeather } from "../hooks/useWeather";
+import { useSettingsStore } from "../stores/settingsStore";
 
 type Props = {
   /** Override the outer positioning wrapper (the home page renders it inline). */
@@ -13,6 +14,7 @@ type Props = {
 export const DateCorner = ({ rootClassName }: Props) => {
   const today = new Date();
   const weather = useWeather();
+  const weatherEnabled = useSettingsStore((s) => s.features.weather);
 
   const weekday = today
     .toLocaleDateString("en-US", { weekday: "long" })
@@ -37,13 +39,15 @@ export const DateCorner = ({ rootClassName }: Props) => {
           <h3 className="shrink-0 text-right font-sans text-2xl font-black leading-none tracking-wide text-ink sm:text-3xl">
             {weekday}
           </h3>
-          <WeatherBadge
-            weather={weather}
-            compact
-            className="shrink-0 -skew-x-12 items-baseline bg-sunken p-1 px-3 text-ink"
-            iconClassName="text-ink"
-            temperatureClassName="font-sans skew-x-12 text-2xl font-black tabular-nums tracking-wide text-ink sm:text-3xl"
-          />
+          {weatherEnabled && (
+            <WeatherBadge
+              weather={weather}
+              compact
+              className="shrink-0 -skew-x-12 items-baseline bg-sunken p-1 px-3 text-ink"
+              iconClassName="text-ink"
+              temperatureClassName="font-sans skew-x-12 text-2xl font-black tabular-nums tracking-wide text-ink sm:text-3xl"
+            />
+          )}
         </div>
       </div>
     </div>

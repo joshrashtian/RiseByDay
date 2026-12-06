@@ -12,11 +12,11 @@ import { HevySection } from "./settings/HevySection";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import HomeSection from "./settings/HomeSection";
 import { IntegrationsSection } from "./settings/IntegrationsSection";
+import { FeaturesSection } from "./settings/FeaturesSection";
 import { SettingsProvider, useSettings } from "@/providers/SettingsProvider";
 import {
   DEFAULT_SECTION,
-  GROUPED_SECTIONS,
-  SECTIONS,
+  useVisibleSections,
 } from "./settings/sections";
 import type { SettingsSection } from "./settings/sections";
 import CalendarSettings from "./settings/CalendarSettings";
@@ -39,6 +39,7 @@ export const SettingsScreen = ({
 const SettingsScreenContent = ({ modal = false }: { modal?: boolean }) => {
   const { currentPage, navigate } = useSettings();
   const activeSection = (currentPage || DEFAULT_SECTION) as SettingsSection;
+  const { sections: SECTIONS, grouped: GROUPED_SECTIONS } = useVisibleSections();
   const [appVersion, setAppVersion] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ const SettingsScreenContent = ({ modal = false }: { modal?: boolean }) => {
   const sectionContent: Record<SettingsSection, () => React.ReactNode> = {
     home: () => <HomeSection />,
     appearance: () => <AppearanceSection />,
+    features: () => <FeaturesSection />,
     weather: () => <WeatherSection />,
     categories: () => <CategoriesSection />,
     profile: () => <ProfileSection />,

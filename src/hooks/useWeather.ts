@@ -11,9 +11,12 @@ import type { WeatherState } from "@/types";
 export function useWeather(): WeatherState {
   const [state, setState] = useState<WeatherState>({ status: "loading" });
   const weatherCoords = useSettingsStore((s) => s.weatherCoords);
+  const enabled = useSettingsStore((s) => s.features.weather);
   const ranOnce = useRef(false);
 
   useEffect(() => {
+    // Disabled in Settings → Features: no geolocation prompt, no network call.
+    if (!enabled) return;
     let cancelled = false;
 
     const fetchForCoords = async (lat: number, lon: number) => {
@@ -75,7 +78,7 @@ export function useWeather(): WeatherState {
     return () => {
       cancelled = true;
     };
-  }, [weatherCoords]);
+  }, [weatherCoords, enabled]);
 
   return state;
 }
