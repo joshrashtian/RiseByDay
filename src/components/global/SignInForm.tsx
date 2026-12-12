@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useAuthStore } from "@/stores/authStore";
-import { IoKey, IoKeyOutline, IoMail } from "react-icons/io5";
+import { IoKey, IoMail } from "react-icons/io5";
 
 export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
   const uid = useId();

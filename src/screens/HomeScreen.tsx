@@ -43,8 +43,8 @@ export const HomeScreen = () => {
   const displayedBlockName = isAllDayMode ? undefined : activeBlockName;
 
   return (
-    <div className="min-h-dvh">
-      <main className="home-content mx-auto max-w-6xl px-3 pb-10 pt-20 sm:px-6 sm:pb-12 sm:pt-24 lg:px-8">
+    <div className="min-h-full shrink-0">
+      <main className="home-content mx-auto max-w-6xl px-3 pb-28 pt-10 sm:px-6">
         <div className="grid grid-cols-1 items-start gap-6 sm:gap-8">
           <div className="flex min-w-0 w-full flex-col items-stretch gap-5">
             <div className="flex flex-wrap items-start justify-between gap-6">

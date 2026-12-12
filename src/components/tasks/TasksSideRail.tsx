@@ -103,7 +103,8 @@ export function TasksSideRail({
     groupSort.field !== "default";
 
   return (
-    <div className="fixed right-4 top-1/2 z-30 hidden -translate-y-1/2 sm:block">
+    // Anchored to the Tasks card (TasksScreen), so it stays beside the right panel.
+    <div className="absolute right-2 top-1/2 z-30 hidden -translate-y-1/2 sm:block">
       <div className="absolute right-full top-1/2 mr-3 -translate-y-1/2">
         <TasksSortMenu
           open={sortMenuOpen}

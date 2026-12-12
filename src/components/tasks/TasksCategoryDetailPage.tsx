@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { IoSettingsOutline } from "react-icons/io5";
 import { TasksWorkspace } from "./TasksWorkspace";
+import { TASKS_COLUMN_CLASS } from "./taskView";
 import { useBreadcrumbs } from "@/hooks/useBreadcrumbs";
 import {
   getCategoryConfigByName,
@@ -31,8 +32,8 @@ export function TasksCategoryDetailPage() {
 
   return (
     <>
-      <header className="shrink-0 px-5 pb-2 pt-8 sm:px-8">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 xl:max-w-4xl">
+      <header className="shrink-0 px-5 pt-6">
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${TASKS_COLUMN_CLASS}`}>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <span
               className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold uppercase tracking-wide"

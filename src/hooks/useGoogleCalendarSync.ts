@@ -4,8 +4,8 @@ import { useCalendarIntegrationsStore } from "@/stores/calendarIntegrationsStore
 
 /**
  * Re-imports enabled Google calendars on launch, when the window comes back
- * into view, and on a slow interval, so new events appear without a trip to
- * Settings. Imports dedupe on the event UID, so repeats are cheap no-ops.
+ * into view, and on a slow interval, so new, moved and deleted events show up
+ * without a trip to Settings. Unchanged events are left alone.
  */
 const POLL_INTERVAL_MS = 15 * 60_000;
 

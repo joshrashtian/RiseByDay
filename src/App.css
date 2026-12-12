@@ -114,6 +114,27 @@
   --color-popover: var(--popover-bg);
 }
 
+@layer components {
+  /*
+   * The rounded cards the window is made of: the page and the right panel sit
+   * on the sidebar-colored window background with a slim gutter between them.
+   */
+  .window-card {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background-color: var(--canvas);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
+    /* Cards sit on canvas, so sidebar tokens used inside one fall back to the
+       page colors instead of a theme's sidebar overrides. */
+    --sidebar-ink: var(--muted);
+    --sidebar-ink-active: var(--ink);
+    --sidebar-item-hover: var(--sunken);
+    --sidebar-item-active: var(--sunken);
+    --sidebar-line: var(--line);
+  }
+}
+
 @layer utilities {
   .no-scrollbar {
     -ms-overflow-style: none;
@@ -612,7 +633,8 @@ html[data-window="cognition"] #root {
   -webkit-app-region: drag;
 }
 
-[data-tauri-drag-region="false"] {
+[data-tauri-drag-region="false"],
+[data-tauri-drag-region] :is(button, a, input) {
   app-region: no-drag;
   -webkit-app-region: no-drag;
 }

@@ -7,7 +7,7 @@ import { TasksProjectDetailPage } from "../components/tasks/TasksProjectDetailPa
 
 export default function TasksScreen() {
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
       <Routes>
         <Route index element={<TasksMainPage />} />
         <Route path="categories" element={<TasksCategoriesPage />} />

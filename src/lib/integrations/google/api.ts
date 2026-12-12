@@ -217,7 +217,7 @@ export function googleEventUid(calendarId: string, eventId: string): string {
 
 /**
  * Fetches events in `[timeMin, timeMax)` with recurring events expanded into
- * individual instances, already shaped for `importIcsTasks`.
+ * individual instances, already shaped for `importGoogleTasks`.
  */
 export async function fetchEvents(
   accessToken: string,

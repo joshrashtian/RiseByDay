@@ -93,8 +93,9 @@ function toCanvasSyncError(error: unknown): CanvasSyncError {
 }
 
 export type GoogleImportResult = {
-  imported: number;
-  skipped: number;
+  added: number;
+  updated: number;
+  removed: number;
   calendars: number;
 };
 
@@ -108,7 +109,8 @@ type CalendarIntegrationsState = {
   connectGoogle: () => Promise<void>;
   disconnectGoogle: () => void;
   refreshGoogleCalendars: () => Promise<void>;
-  /** Pulls events from every enabled calendar into read-only ICS tasks. */
+  /** Brings read-only ICS tasks in line with every enabled calendar: adds new
+   * events, updates changed ones and removes deleted ones. */
   importGoogleEvents: () => Promise<GoogleImportResult | null>;
   setCalendarEnabled: (
     provider: CalendarProvider,
@@ -307,7 +309,9 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
             get();
           if (!google.tokens || isImportingGoogle) return null;
           const enabled = google.calendars.filter((calendar) => calendar.enabled);
-          if (enabled.length === 0) return { imported: 0, skipped: 0, calendars: 0 };
+          if (enabled.length === 0) {
+            return { added: 0, updated: 0, removed: 0, calendars: 0 };
+          }
 
           set({ isImportingGoogle: true, googleError: undefined });
           try {
@@ -321,16 +325,19 @@ export const useCalendarIntegrationsStore = create<CalendarIntegrationsState>()(
             const batches = await Promise.all(
               enabled.map((calendar) => fetchEvents(accessToken, calendar, range)),
             );
-            // Dedupes on `icsUid`, so re-importing only adds new events.
-            const { imported, skipped } = useTasksStore
-              .getState()
-              .importIcsTasks(batches.flat());
+            // Disconnected while the events were downloading.
+            if (!get().google.tokens) return null;
+
+            const result = useTasksStore.getState().importGoogleTasks(batches.flat(), {
+              calendarIds: enabled.map((calendar) => calendar.id),
+              ...range,
+            });
 
             set((state) => ({
               google: { ...state.google, lastImportAt: new Date().toISOString() },
               googleStatus: "connected",
             }));
-            return { imported, skipped, calendars: enabled.length };
+            return { ...result, calendars: enabled.length };
           } catch (error) {
             handleGoogleError(error, "Could not import from Google Calendar.");
             return null;

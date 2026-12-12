@@ -274,11 +274,14 @@ function CalendarMainPage() {
   const viewKey = `${mode}-${focus.toISODate()}-${monthRef.toISODate()}-${customDayCount}`;
 
   return (
-    <main className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-sunken">
+    <main className="relative z-31 flex h-full min-h-0 w-full flex-col overflow-hidden">
       <div className="relative z-10 flex h-full w-full min-h-0 flex-col">
         {/* Calendar header */}
         <motion.div
           ref={headerRef}
+          // Sits above App's drag strip so its controls stay clickable, and
+          // takes over moving the window itself.
+          data-tauri-drag-region
           className="relative z-40 flex shrink-0 items-center justify-between gap-3 border-b border-line/60 px-4 py-2.5"
         >
           {/* Left: title */}

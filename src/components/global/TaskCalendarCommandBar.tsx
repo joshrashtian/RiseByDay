@@ -481,7 +481,7 @@ export function TaskCalendarCommandBar({
 
   return (
     <div
-      className={`pointer-events-none fixed bottom-3 flex justify-center ${
+      className={`pointer-events-none fixed bottom-5 flex justify-center ${
         belowOverlay ? "z-30" : "z-50"
       }`}
       style={{ left, right }}

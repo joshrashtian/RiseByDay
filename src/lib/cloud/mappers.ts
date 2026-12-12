@@ -191,6 +191,9 @@ export function rowToProject(row: ProjectRow, role?: ProjectRole): Project {
     updatedAt: fromIso(row.updated_at) ?? new Date(0),
     ...(typeof color === "string" && color ? { color } : {}),
     ...(deadline ? { deadline } : {}),
+    ...(typeof row.settings?.icon === "string" && row.settings.icon
+      ? { icon: row.settings.icon }
+      : {}),
     ...(row.settings?.archived ? { archived: true } : {}),
     ...(typeof row.settings?.canvas_course_id === "string" && row.settings.canvas_course_id
       ? { courseId: row.settings.canvas_course_id }
@@ -218,6 +221,7 @@ export function projectToInsert(
     settings: {
       ...previousSettings,
       color: project.color ?? null,
+      icon: project.icon ?? null,
       archived: project.archived ?? false,
       header_image: project.headerImage ?? null,
       canvas_course_id: project.courseId ?? null,

@@ -5,7 +5,9 @@ import { useProjectsStore } from "@/stores/projectsStore";
 import { PROJECT_COLORS, suggestProjectColor } from "@/lib/projects";
 import { prepareHeaderImage } from "@/lib/projectHeaderImage";
 import type { Project } from "@/types";
+import { IconPicker } from "@/components/base/input/icon-picker";
 import { ProjectBanner } from "./ProjectBanner";
+import { ProjectIcon } from "./ProjectIcon";
 
 type Props = {
   /** Edit this project; omit to create a new one. */
@@ -24,6 +26,8 @@ export function ProjectFormPopup({ project, onClose, onCreated }: Props) {
   const [color, setColor] = useState(
     () => project?.color ?? suggestProjectColor(useProjectsStore.getState().projects),
   );
+  const [icon, setIcon] = useState(project?.icon ?? "");
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [deadline, setDeadline] = useState(
     project?.deadline ? (DateTime.fromJSDate(project.deadline).toISODate() ?? "") : "",
   );
@@ -51,6 +55,7 @@ export function ProjectFormPopup({ project, onClose, onCreated }: Props) {
     if (!trimmed) return;
     const fields = {
       color,
+      icon: icon || undefined,
       headerImage,
       deadline: deadline ? DateTime.fromISO(deadline).endOf("day").toJSDate() : undefined,
     };
@@ -153,6 +158,30 @@ export function ProjectFormPopup({ project, onClose, onCreated }: Props) {
               </button>
             ))}
           </div>
+        </div>
+
+        <div
+          className="flex flex-col gap-2"
+          onKeyDown={(e) => {
+            // Enter in the icon search shouldn't submit the project.
+            if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+              e.preventDefault();
+            }
+          }}
+        >
+          <span className={labelClass}>Icon</span>
+          <button
+            type="button"
+            onClick={() => setIconPickerOpen((v) => !v)}
+            aria-expanded={iconPickerOpen}
+            className="inline-flex w-fit items-center gap-2.5 rounded-xl border border-line/80 bg-surface/80 py-1.5 pl-1.5 pr-3 text-sm font-medium text-ink transition-colors hover:bg-sunken"
+          >
+            <ProjectIcon project={{ icon, color, courseId: project?.courseId }} />
+            {iconPickerOpen ? "Done" : icon ? "Change icon" : "Choose icon"}
+          </button>
+          {iconPickerOpen ? (
+            <IconPicker value={icon} onChange={setIcon} onClear={() => setIcon("")} />
+          ) : null}
         </div>
 
         <label className="flex flex-col gap-1.5">

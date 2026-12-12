@@ -23,8 +23,10 @@ import {
   projectRole,
 } from "@/lib/projects";
 import { TasksWorkspace } from "./TasksWorkspace";
+import { TASKS_COLUMN_CLASS } from "./taskView";
 import { ProjectProgressBar } from "./ProjectProgressBar";
 import { ProjectBanner } from "./ProjectBanner";
+import { ProjectIcon } from "./ProjectIcon";
 import { useProjectFormPopup } from "@/hooks/useProjectFormPopup";
 
 const chipClass =
@@ -74,8 +76,8 @@ export function TasksProjectDetailPage() {
 
   return (
     <>
-      <header className="shrink-0 px-5 pb-3 pt-8 sm:px-8">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 xl:max-w-4xl">
+      <header className="shrink-0 px-5 pb-1 pt-6">
+        <div className={`flex flex-col gap-3 ${TASKS_COLUMN_CLASS}`}>
           <Link
             to={PROJECTS_BASE_PATH}
             className="-ml-1 inline-flex w-fit items-center gap-1.5 rounded-md px-1 py-0.5 text-sm font-medium text-muted transition-colors hover:text-ink"
@@ -89,6 +91,27 @@ export function TasksProjectDetailPage() {
             className="h-28 w-full rounded-2xl ring-1 ring-line/40 sm:h-36"
           >
             {isOwner ? (
+              <button
+                type="button"
+                onClick={() => openEdit(project)}
+                aria-label="Change project icon"
+                title="Change icon"
+                className="absolute bottom-2.5 left-2.5 flex rounded-xl transition-opacity hover:opacity-85"
+              >
+                <ProjectIcon
+                  project={project}
+                  className="h-11 w-11 rounded-xl shadow-sm"
+                  iconClassName="h-6 w-6"
+                />
+              </button>
+            ) : (
+              <ProjectIcon
+                project={project}
+                className="absolute bottom-2.5 left-2.5 h-11 w-11 rounded-xl shadow-sm"
+                iconClassName="h-6 w-6"
+              />
+            )}
+            {isOwner ? (
             <button
               type="button"
               onClick={() => openEdit(project)}
@@ -100,7 +123,6 @@ export function TasksProjectDetailPage() {
             ) : null}
           </ProjectBanner>
           <div className="flex flex-wrap items-center gap-3">
-
             <input
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}

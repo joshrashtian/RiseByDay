@@ -104,17 +104,19 @@ export function ConnectedCalendarsSection() {
 
   const onImport = async () => {
     if (!google.connected) {
-      showStatus("Connect Google Calendar before importing.");
+      showStatus("Connect Google Calendar before syncing.");
       return;
     }
     if (enabledCount === 0) {
-      showStatus("Select at least one calendar to import.");
+      showStatus("Select at least one calendar to sync.");
       return;
     }
     const result = await importGoogleEvents();
     if (!result) return;
     showStatus(
-      `Imported ${result.imported} event${result.imported === 1 ? "" : "s"} from ${result.calendars} calendar${result.calendars === 1 ? "" : "s"}.${result.skipped > 0 ? ` Skipped ${result.skipped} already imported.` : ""}`,
+      result.added || result.updated || result.removed
+        ? `Google Calendar synced: ${result.added} added, ${result.updated} updated, ${result.removed} removed.`
+        : "Google Calendar is already up to date.",
       "success",
     );
   };
@@ -269,7 +271,7 @@ export function ConnectedCalendarsSection() {
                 </p>
                 {lastImportLabel ? (
                   <p className="mt-1 text-xs text-faint">
-                    Last import: {lastImportLabel}
+                    Last synced: {lastImportLabel}
                   </p>
                 ) : null}
               </div>
@@ -298,7 +300,7 @@ export function ConnectedCalendarsSection() {
             <div className="space-y-5 px-4 py-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Calendars to import
+                  Calendars to sync
                 </p>
                 <ul className="mt-3 space-y-2">
                   {google.calendars.map((calendar) => (
@@ -376,7 +378,7 @@ export function ConnectedCalendarsSection() {
                   disabled={isImportingGoogle}
                 >
                   <IoCalendarOutline className="size-4" aria-hidden />
-                  {isImportingGoogle ? "Importing…" : "Import events"}
+                  {isImportingGoogle ? "Syncing…" : "Sync now"}
                 </Button>
               </div>
             </div>

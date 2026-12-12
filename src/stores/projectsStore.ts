@@ -8,7 +8,7 @@ import { useTasksStore } from "@/stores/tasksStore";
 const STORAGE_KEY = "risebyday-projects";
 
 type ProjectPatch = Partial<
-  Pick<Project, "name" | "color" | "deadline" | "archived" | "headerImage">
+  Pick<Project, "name" | "color" | "icon" | "deadline" | "archived" | "headerImage">
 >;
 
 type ProjectsState = {
@@ -62,6 +62,7 @@ function reviveProject(raw: Record<string, unknown>): Project | undefined {
     updatedAt: date(raw.updatedAt) ?? new Date(0),
     ...(typeof raw.color === "string" && raw.color ? { color: raw.color } : {}),
     ...(deadline ? { deadline } : {}),
+    ...(typeof raw.icon === "string" && raw.icon ? { icon: raw.icon } : {}),
     ...(raw.archived === true ? { archived: true } : {}),
     ...(typeof raw.courseId === "string" && raw.courseId ? { courseId: raw.courseId } : {}),
     ...(typeof raw.headerImage === "string" && raw.headerImage.startsWith("data:image/")
@@ -96,6 +97,7 @@ export const useProjectsStore = create<ProjectsState>()(
           color: patch.color ?? suggestProjectColor(get().projects),
           createdAt: now,
           updatedAt: now,
+          ...(patch.icon ? { icon: patch.icon } : {}),
           ...(patch.deadline ? { deadline: patch.deadline } : {}),
           ...(patch.archived ? { archived: true } : {}),
           ...(patch.headerImage ? { headerImage: patch.headerImage } : {}),
@@ -116,6 +118,7 @@ export const useProjectsStore = create<ProjectsState>()(
           const name = patch.name !== undefined ? patch.name.trim() : existing.name;
           if (!name) return s;
           const next: Project = { ...existing, ...patch, name, updatedAt: new Date() };
+          if (!next.icon) delete next.icon;
           if (!next.deadline) delete next.deadline;
           if (!next.archived) delete next.archived;
           if (!next.headerImage) delete next.headerImage;

@@ -63,7 +63,7 @@ export function TopBreadcrumbBar({ left, right }: TopBreadcrumbBarProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
-            className="pointer-events-auto mt-1.5 rounded-full border border-line/70 bg-surface/80 px-4 py-1.5 shadow-sm backdrop-blur-xl"
+            className="pointer-events-auto mt-3.5 rounded-full border border-line/70 bg-surface/80 px-4 py-1.5 shadow-sm backdrop-blur-xl"
           >
             <Breadcrumb items={items} />
           </motion.div>

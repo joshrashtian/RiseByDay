@@ -76,7 +76,7 @@ export function TasksCategoriesPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto pb-24 pt-10">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-24 pt-6">
         <div className="mx-auto w-full max-w-3xl xl:max-w-4xl">
           <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <h1 className="font-display text-3xl font-bold tracking-tight">

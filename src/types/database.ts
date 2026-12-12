@@ -118,6 +118,8 @@ export type TaskRow = {
  * desktop app reads and writes. */
 export type ProjectSettingsJson = {
   color?: string | null;
+  /** Icon id from CATEGORY_ICON_OPTIONS. */
+  icon?: string | null;
   archived?: boolean | null;
   /** JPEG data URL, ≤ ~150 KB (resized client-side). */
   header_image?: string | null;

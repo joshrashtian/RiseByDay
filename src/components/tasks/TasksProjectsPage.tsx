@@ -19,6 +19,7 @@ import { CanvasLmsIcon } from "@/ui/icons/CanvasLmsIcon";
 import type { Project, Task } from "@/types";
 import { ProjectProgressBar } from "./ProjectProgressBar";
 import { ProjectBanner } from "./ProjectBanner";
+import { ProjectIcon } from "./ProjectIcon";
 import { useProjectFormPopup } from "@/hooks/useProjectFormPopup";
 
 export function TasksProjectsPage() {
@@ -39,8 +40,8 @@ export function TasksProjectsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto pb-24 pt-10">
-        <div className="mx-auto w-full max-w-3xl px-5 sm:px-8 xl:max-w-5xl">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-24 pt-6">
+        <div className="mx-auto w-full max-w-3xl px-5 xl:max-w-5xl">
           <header className="mb-6 flex items-end justify-between gap-4">
             <h1 className="font-display text-left text-3xl font-bold tracking-tight">
               Projects
@@ -129,14 +130,15 @@ function ProjectCard({ project, tasks }: { project: Project; tasks: Task[] }) {
         to={projectPath(project.id)}
         className="flex h-full flex-col overflow-hidden rounded-2xl border border-line/60 bg-surface/45 shadow-sm ring-1 ring-line/40 backdrop-blur-xl transition-colors hover:bg-surface/80"
       >
-        <ProjectBanner image={project.headerImage} color={color} className="h-20 w-full" />
+        <ProjectBanner image={project.headerImage} color={color} className="h-20 w-full">
+          <ProjectIcon
+            project={project}
+            className="absolute bottom-2.5 left-4 h-9 w-9 rounded-xl shadow-sm"
+            iconClassName="h-5 w-5"
+          />
+        </ProjectBanner>
         <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-center gap-2.5">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: color }}
-            aria-hidden
-          />
           <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
             {project.name}
           </span>

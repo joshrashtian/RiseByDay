@@ -1,5 +1,5 @@
 import { IoCalendarOutline, IoClose, IoSearch, IoSwapVertical } from "react-icons/io5";
-import type { TaskViewMode } from "./taskView";
+import { TASKS_COLUMN_CLASS, type TaskViewMode } from "./taskView";
 import type { Selection } from "react-aria-components";
 import type { MultiSelectItemType } from "../base/input/multi-select";
 import FilterInput from "@/ui/filter/FilterInput";
@@ -79,10 +79,8 @@ export function TasksHeader({
   };
 
   return (
-    <header className="shrink-0 px-5 pb-3 pt-4 sm:px-8 sm:pt-6">
-      {/* The fixed TasksSideRail sits 16px from the right edge and is 60px wide;
-          cap the centered column so its right edge always clears it. */}
-      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 sm:max-w-[min(48rem,calc(100%-6.5rem))] xl:max-w-[min(56rem,calc(100%-6.5rem))]">
+    <header className="shrink-0 px-5 pb-3 pt-4">
+      <div className={`flex flex-col gap-3 ${TASKS_COLUMN_CLASS}`}>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <FilterInput
             type="search"

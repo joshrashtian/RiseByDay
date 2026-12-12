@@ -98,6 +98,13 @@ export type ImportCanvasTaskPayload = {
   canvas: CanvasTaskMetadata;
 };
 
+/** What a Google import actually asked for; nothing outside it is removed. */
+export type GoogleFetchScope = {
+  calendarIds: string[];
+  timeMin: Date;
+  timeMax: Date;
+};
+
 export type CanvasImportResult = {
   added: number;
   updated: number;
@@ -157,6 +164,8 @@ export type Project = {
   id: string;
   name: string;
   color?: string;
+  /** Icon id from CATEGORY_ICON_OPTIONS. */
+  icon?: string;
   /** Cover image as a JPEG data URL, already cropped to the banner's 5:2. */
   headerImage?: string;
   deadline?: Date;

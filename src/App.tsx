@@ -165,109 +165,117 @@ export default function App() {
           aria-hidden
         />
         <TopBreadcrumbBar left={sidebarOffset} right={rightPanelOffset} />
-        <motion.div className="flex h-full min-h-0 flex-col overflow-hidden px-4 pb-4 pt-7 bg-sunken">
-          <Routes location={location} key={location.pathname}>
-            <Route path="/auth/sign-in" element={<SignInScreen />} />
-            {SPOTIFY_ENABLED && (
+        {/* With the sidebar away the traffic lights sit over this area, so the
+            card drops below them instead of running up to the window edge. */}
+        <div
+          className={`flex h-full min-h-0 flex-col bg-sidebar px-2 pb-2 ${
+            sidebarOffset > 0 ? "pl-0 pt-2" : "pt-7"
+          }`}
+        >
+          <div className="window-card flex min-h-0 flex-1 flex-col">
+            <Routes location={location} key={location.pathname}>
+              <Route path="/auth/sign-in" element={<SignInScreen />} />
+              {SPOTIFY_ENABLED && (
+                <Route
+                  path="/spotify"
+                  element={
+                    <AnimatedPage>
+                      <SpotifyScreen />
+                    </AnimatedPage>
+                  }
+                />
+              )}
               <Route
-                path="/spotify"
+                path="/"
+                element={
+                  homeScreenEnabled ? (
+                    <AnimatedPage>
+                      <HomeScreen />
+                    </AnimatedPage>
+                  ) : (
+                    <Navigate to="/tasks" replace />
+                  )
+                }
+              />
+              <Route
+                path="/tasks/*"
                 element={
                   <AnimatedPage>
-                    <SpotifyScreen />
+                    <TasksScreen />
                   </AnimatedPage>
                 }
               />
-            )}
-            <Route
-              path="/"
-              element={
-                homeScreenEnabled ? (
+              <Route
+                path="/calendar/*"
+                element={
                   <AnimatedPage>
-                    <HomeScreen />
+                    <CalendarScreen />
                   </AnimatedPage>
-                ) : (
-                  <Navigate to="/tasks" replace />
-                )
-              }
-            />
-            <Route
-              path="/tasks/*"
-              element={
-                <AnimatedPage>
-                  <TasksScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/calendar/*"
-              element={
-                <AnimatedPage>
-                  <CalendarScreen />
-                </AnimatedPage>
-              }
-            />
-            {/* Blocks moved under the calendar; keep old links working. */}
-            <Route
-              path="/blocks"
-              element={<Navigate to="/calendar/blocks" replace />}
-            />
-            <Route
-              path="/pomodoro"
-              element={
-                <AnimatedPage>
-                  <PomodoroScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/toolkit"
-              element={
-                <AnimatedPage>
-                  <ToolkitScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/toolkit/:panelId"
-              element={
-                <AnimatedPage>
-                  <ToolkitWindowScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/social/home"
-              element={
-                <AnimatedPage>
-                  <SocialScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/social/search"
-              element={
-                <AnimatedPage>
-                  <SearchScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/social/profile"
-              element={
-                <AnimatedPage>
-                  <ProfileScreen />
-                </AnimatedPage>
-              }
-            />
-            <Route
-              path="/social/profile/:userId"
-              element={
-                <AnimatedPage>
-                  <ProfileScreen />
-                </AnimatedPage>
-              }
-            />
-          </Routes>
+                }
+              />
+              {/* Blocks moved under the calendar; keep old links working. */}
+              <Route
+                path="/blocks"
+                element={<Navigate to="/calendar/blocks" replace />}
+              />
+              <Route
+                path="/pomodoro"
+                element={
+                  <AnimatedPage>
+                    <PomodoroScreen />
+                  </AnimatedPage>
+                }
+              />
+              <Route
+                path="/toolkit"
+                element={
+                  <AnimatedPage>
+                    <ToolkitScreen />
+                  </AnimatedPage>
+                }
+              />
+              <Route
+                path="/toolkit/:panelId"
+                element={
+                  <AnimatedPage>
+                    <ToolkitWindowScreen />
+                  </AnimatedPage>
+                }
+              />
+              <Route
+                path="/social/home"
+                element={
+                  <AnimatedPage>
+                    <SocialScreen />
+                  </AnimatedPage>
+                }
+              />
+              <Route
+                path="/social/search"
+                element={
+                  <AnimatedPage>
+                    <SearchScreen />
+                  </AnimatedPage>
+                }
+              />
+              <Route
+                path="/social/profile"
+                element={
+                  <AnimatedPage>
+                    <ProfileScreen />
+                  </AnimatedPage>
+                }
+              />
+              <Route
+                path="/social/profile/:userId"
+                element={
+                  <AnimatedPage>
+                    <ProfileScreen />
+                  </AnimatedPage>
+                }
+              />
+            </Routes>
+          </div>
           {showSettingsModal ? (
             <div
               className="fixed inset-0 z-70 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
@@ -294,7 +302,7 @@ export default function App() {
               </div>
             </div>
           ) : null}
-        </motion.div>
+        </div>
         <CognitionBar
           left={sidebarOffset}
           right={rightPanelOffset}

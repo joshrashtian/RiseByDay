@@ -1,13 +1,14 @@
 import { motion } from "motion/react";
 import { TasksWorkspace } from "./TasksWorkspace";
+import { TASKS_COLUMN_CLASS } from "./taskView";
 import { Link } from "react-router-dom";
 import { IoFolderOpenOutline, IoPricetagsOutline } from "react-icons/io5";
 
 export function TasksMainPage() {
   return (
     <>
-      <header className="shrink-0 px-5 pb-2 pt-8 sm:px-8">
-        <div className="mx-auto flex w-full max-w-3xl items-end justify-between gap-3 xl:max-w-4xl">
+      <header className="shrink-0 px-5 pt-6">
+        <div className={`flex items-end justify-between gap-3 ${TASKS_COLUMN_CLASS}`}>
           <motion.h1 className="font-display flex flex-row text-4xl font-bold tracking-tight text-ink">
             {"Your  Tasks".split("").map((char, i) => (
               <motion.span

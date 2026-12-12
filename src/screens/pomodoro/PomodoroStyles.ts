@@ -42,7 +42,7 @@ const animated: PomodoroStyle = {
   label: "Animated",
   animatedDigits: true,
   container:
-    "relative flex min-h-[calc(100dvh-7rem)] w-full flex-col items-center justify-center rounded-3xl bg-surface bg-linear-to-b",
+    "relative flex min-h-full w-full shrink-0 flex-col items-center justify-center bg-surface bg-linear-to-b",
   phaseLabel: "mb-10 flex items-center gap-2 text-xs font-bold uppercase",
   timer:
     "flex items-baseline justify-center font-display tabular-nums font-black leading-none tracking-tight text-ink",
@@ -86,7 +86,7 @@ const minimal: PomodoroStyle = {
   label: "Minimal",
   animatedDigits: true,
   container:
-    "relative flex min-h-[calc(100dvh-7rem)] w-full flex-col items-center justify-center rounded-3xl bg-surface",
+    "relative flex min-h-full w-full shrink-0 flex-col items-center justify-center bg-surface",
   phaseLabel:
     "mb-8 flex items-center gap-2 text-xs font-black uppercase",
   timer:

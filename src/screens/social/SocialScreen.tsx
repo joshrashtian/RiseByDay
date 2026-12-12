@@ -21,7 +21,7 @@ export default function SocialScreen() {
       .toUpperCase() ?? "DB";
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-7rem)] w-full max-w-6xl flex-col items-start px-3 pb-24 pt-20 sm:px-6 sm:pt-24 lg:px-8">
+    <main className="mx-auto flex min-h-full w-full shrink-0 max-w-6xl flex-col items-start px-3 pb-24 pt-10 sm:px-6">
       <header className="flex w-full items-center gap-5 border-b border-line pb-5">
         <Link
           to="/social/profile"

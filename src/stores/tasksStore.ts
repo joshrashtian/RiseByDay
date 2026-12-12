@@ -4,6 +4,7 @@ import type {
   AddTaskPayload,
   CanvasImportResult,
   ImportCanvasTaskPayload,
+  GoogleFetchScope,
   ImportIcsTaskPayload,
   Task,
   TaskMetadata,
@@ -21,6 +22,7 @@ import { isIcsTask } from "../lib/icsTasks";
 import { playTaskSound } from "../lib/taskClickSounds";
 import { collectDescendantIds } from "../lib/subtasks";
 import { isOthersTask } from "../lib/projects";
+import { reconcileGoogleEvents } from "../lib/integrations/google/reconcile";
 
 import { migrateLocalStorageKey } from "@/lib/storageMigration";
 
@@ -70,6 +72,12 @@ type TasksState = {
   importIcsTasks: (
     payloads: ImportIcsTaskPayload[],
   ) => { imported: number; skipped: number };
+  /** Reconciles imported Google events with a fresh fetch; see
+   * `reconcileGoogleEvents` for what is updated, removed and kept. */
+  importGoogleTasks: (
+    payloads: ImportIcsTaskPayload[],
+    scope: GoogleFetchScope,
+  ) => { added: number; updated: number; removed: number };
   removeAllIcsTasks: () => number;
   /**
    * Reconciles `canvas-ics` tasks with a fresh Canvas feed: adds new events,
@@ -801,6 +809,33 @@ export const useTasksStore = create<TasksState>()(
         }
 
         return { imported, skipped };
+      },
+
+      importGoogleTasks: (payloads, scope) => {
+        const s = get();
+        const { tasks, added, updated, removedIds } = reconcileGoogleEvents(
+          s.tasks,
+          payloads,
+          scope,
+          s.syncedUserId,
+          new Date(),
+        );
+        if (added || updated || removedIds.size) {
+          set({
+            tasks,
+            ...(removedIds.size
+              ? {
+                  pendingDeletedIds: [
+                    ...new Set([...s.pendingDeletedIds, ...removedIds]),
+                  ],
+                  pendingCreateIds: s.pendingCreateIds.filter(
+                    (id) => !removedIds.has(id),
+                  ),
+                }
+              : {}),
+          });
+        }
+        return { added, updated, removed: removedIds.size };
       },
 
       removeAllIcsTasks: () => {

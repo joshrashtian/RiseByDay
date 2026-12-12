@@ -215,7 +215,9 @@ export function RightPanel({
               key="right-panel"
               role="complementary"
               aria-label="Right panel"
-              className={`relative flex h-full flex-col overflow-hidden px-3 pt-9 pb-3 bg-zinc-200 dark:bg-zinc-950 ${sidebarTokens.surface} border-l border-line`}
+              className={`relative flex h-full flex-col py-2 pr-2 ${
+                isOverlay ? "pl-2" : sidebarTokens.surface
+              }`}
               style={{ width: resolvedWidth }}
               initial={{ x: 24 }}
               animate={{ x: 0 }}
@@ -249,66 +251,59 @@ export function RightPanel({
               }}
               onPointerCancel={() => setSwipeStartX(null)}
             >
-              {/* Title-bar overlay: keeps the window draggable along the top strip */}
-              <div
-                data-tauri-drag-region
-                className="absolute inset-x-0 top-0 h-7"
-                aria-hidden
-              />
-
-              {/* Tab strip */}
-              <nav
-                aria-label="Right panel sections"
-                className="flex shrink-0 items-center gap-1 px-1"
-              >
-                {PANEL_TABS.map((tab) => {
-                  const isActive = !taskCreator && tab.id === activeTab?.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        closeTaskCreator();
-                        setActiveTabId(tab.id);
-                      }}
-                      aria-label={tab.label}
-                      aria-pressed={isActive}
-                      title={tab.label}
-                      className={`flex h-9 w-9 items-center justify-center rounded-lg text-base transition-colors ${
-                        isActive
-                          ? sidebarTokens.navItemActive
-                          : sidebarTokens.utilityButton
-                      }`}
-                    >
-                      {tab.icon}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={closePanel}
-                  aria-label="Close right panel"
-                  title="Close right panel"
-                  className={`ml-auto flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${sidebarTokens.utilityButton}`}
+              <div className="window-card flex min-h-0 flex-1 flex-col">
+                {/* Tab strip — doubles as the title bar, so its gaps drag the window */}
+                <nav
+                  aria-label="Right panel sections"
+                  data-tauri-drag-region
+                  className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-2"
                 >
-                  <IoChevronForward className="text-base" />
-                </button>
-              </nav>
-              <div
-                className={`my-2 mx-1 shrink-0 border-t ${sidebarTokens.divider}`}
-              />
+                  {PANEL_TABS.map((tab) => {
+                    const isActive = !taskCreator && tab.id === activeTab?.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          closeTaskCreator();
+                          setActiveTabId(tab.id);
+                        }}
+                        aria-label={tab.label}
+                        aria-pressed={isActive}
+                        title={tab.label}
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg text-base transition-colors ${
+                          isActive
+                            ? sidebarTokens.navItemActive
+                            : sidebarTokens.utilityButton
+                        }`}
+                      >
+                        {tab.icon}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={closePanel}
+                    aria-label="Close right panel"
+                    title="Close right panel"
+                    className={`ml-auto flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${sidebarTokens.utilityButton}`}
+                  >
+                    <IoChevronForward className="text-base" />
+                  </button>
+                </nav>
 
-              {/* Body — the task creator when one is open, else the active tab */}
-              <section className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1">
-                {taskCreator ? (
-                  <TaskCreatorPanel
-                    request={taskCreator}
-                    onClose={closeTaskCreator}
-                  />
-                ) : activeTab ? (
-                  <activeTab.Component />
-                ) : null}
-              </section>
+                {/* Body — the task creator when one is open, else the active tab */}
+                <section className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+                  {taskCreator ? (
+                    <TaskCreatorPanel
+                      request={taskCreator}
+                      onClose={closeTaskCreator}
+                    />
+                  ) : activeTab ? (
+                    <activeTab.Component />
+                  ) : null}
+                </section>
+              </div>
 
               {layoutMode === "docked" ? (
                 <div
@@ -317,7 +312,7 @@ export function RightPanel({
                     event.preventDefault();
                     setIsResizing(true);
                   }}
-                  className="absolute left-0 top-0 h-full w-3 -translate-x-1/2 cursor-w-resize bg-transparent"
+                  className="absolute right-full top-0 h-full w-2 cursor-w-resize bg-transparent"
                 />
               ) : null}
             </motion.aside>

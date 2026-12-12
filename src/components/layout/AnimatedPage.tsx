@@ -7,7 +7,7 @@ type Props = {
 
 export function AnimatedPage({ children }: Props) {
   return (
-    <motion.div className="flex h-full min-h-0 w-full flex-col">
+    <motion.div className="flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden">
       {children}
     </motion.div>
   );

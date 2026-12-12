@@ -51,7 +51,7 @@ export default function SearchScreen() {
   }, [query, authUser]);
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-7rem)] w-full max-w-3xl flex-col items-start px-3 pb-24 pt-20 sm:px-6 sm:pt-24 lg:px-8">
+    <main className="mx-auto flex min-h-full w-full shrink-0 max-w-3xl flex-col items-start px-3 pb-24 pt-10 sm:px-6">
       <h1 className="w-full border-b border-line pb-3 text-left! font-display font-bold tracking-tight text-4xl text-ink sm:text-5xl">
         Search
       </h1>
