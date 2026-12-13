@@ -27,6 +27,7 @@ import {
   type SidebarLayoutMode,
 } from "../../lib/sidebarLayout";
 import { useAppViewportWidth } from "../../hooks/useAppViewportWidth";
+import { useSwipeGesture } from "../../hooks/useSwipeGesture";
 import { useSettingsStore } from "../../stores/settingsStore";
 import type { SidebarMode } from "../../stores/settingsStore";
 import {
@@ -85,7 +86,8 @@ const DEFAULT_SIDEBAR_WIDTH = SNAP_WIDTHS[0];
 const LABEL_REVEAL_WIDTH = 180;
 const MIN_EXPANDED_WIDTH = SNAP_WIDTHS[0] - 16;
 const MAX_EXPANDED_WIDTH = SNAP_WIDTHS[3] + 16;
-const SWIPE_CLOSE_THRESHOLD = 56;
+// A deliberate, held drag — not a stray flick while clicking or selecting.
+const SWIPE_CLOSE_THRESHOLD = 120;
 const EDGE_SWIPE_OPEN_THRESHOLD = 48;
 const EDGE_SWIPE_ZONE_WIDTH = 28;
 // Dragging the resize handle left of this collapses the sidebar to icons only.
@@ -162,8 +164,6 @@ const SideBar = ({
     restoreOrderedItems(appDefaultNavItems, sidebarState.appOrder),
   );
   const [isResizing, setIsResizing] = useState(false);
-  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
-  const [edgeSwipeStartX, setEdgeSwipeStartX] = useState<number | null>(null);
 
   const viewportWidth = useAppViewportWidth();
   const [layoutMode, setLayoutMode] = useState<SidebarLayoutMode>(() =>
@@ -196,6 +196,20 @@ const SideBar = ({
     if (isOverlay) setOverlayOpen(false);
     else setManualOpen(false);
   }, [isOverlay]);
+
+  const closeSwipe = useSwipeGesture({
+    direction: "left",
+    threshold: SWIPE_CLOSE_THRESHOLD,
+    onSwipe: closeSidebar,
+    disabled: isResizing,
+  });
+  const openSwipe = useSwipeGesture({
+    direction: "right",
+    threshold: EDGE_SWIPE_OPEN_THRESHOLD,
+    onSwipe: openSidebar,
+    onTap: openSidebar,
+    ignoreInteractive: false,
+  });
 
   const toggleSidebar = useCallback(() => {
     if (isOverlay) setOverlayOpen((prev) => !prev);
@@ -376,27 +390,7 @@ const SideBar = ({
               animate={{ x: 0 }}
               exit={{ x: -24 }}
               transition={{ duration: 0.16, ease: "easeOut" }}
-              onPointerDown={(event) => {
-                if (isResizing) return;
-                setSwipeStartX(event.clientX);
-              }}
-              onPointerMove={(event) => {
-                if (swipeStartX === null) return;
-                const deltaX = event.clientX - swipeStartX;
-                if (deltaX <= -SWIPE_CLOSE_THRESHOLD) {
-                  closeSidebar();
-                  setSwipeStartX(null);
-                }
-              }}
-              onPointerUp={(event) => {
-                if (swipeStartX === null) return;
-                const deltaX = event.clientX - swipeStartX;
-                if (deltaX <= -SWIPE_CLOSE_THRESHOLD) {
-                  closeSidebar();
-                }
-                setSwipeStartX(null);
-              }}
-              onPointerCancel={() => setSwipeStartX(null)}
+              {...closeSwipe}
             >
               {/* Title-bar overlay: keeps the window draggable and clears the traffic lights */}
               <div
@@ -500,6 +494,7 @@ const SideBar = ({
               {canExpand ? (
                 <div
                   aria-label="Resize sidebar"
+                  data-no-swipe
                   onPointerDown={(event) => {
                     event.preventDefault();
                     setIsResizing(true);
@@ -517,29 +512,7 @@ const SideBar = ({
               exit={{ x: -12 }}
               transition={{ duration: 0.2, ease: "easeInOut" }}
               style={{ width: EDGE_SWIPE_ZONE_WIDTH }}
-              onPointerDown={(event) => {
-                setEdgeSwipeStartX(event.clientX);
-              }}
-              onPointerMove={(event) => {
-                if (edgeSwipeStartX === null) return;
-                const deltaX = event.clientX - edgeSwipeStartX;
-                if (deltaX >= EDGE_SWIPE_OPEN_THRESHOLD) {
-                  openSidebar();
-                  setEdgeSwipeStartX(null);
-                }
-              }}
-              onPointerUp={(event) => {
-                if (edgeSwipeStartX === null) return;
-                const deltaX = event.clientX - edgeSwipeStartX;
-                if (
-                  deltaX >= EDGE_SWIPE_OPEN_THRESHOLD ||
-                  Math.abs(deltaX) < 8
-                ) {
-                  openSidebar();
-                }
-                setEdgeSwipeStartX(null);
-              }}
-              onPointerCancel={() => setEdgeSwipeStartX(null)}
+              {...openSwipe}
             >
               <button
                 type="button"

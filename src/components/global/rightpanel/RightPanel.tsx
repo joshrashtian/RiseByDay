@@ -7,6 +7,7 @@ import {
 import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { useAppViewportWidth } from "../../../hooks/useAppViewportWidth";
+import { useSwipeGesture } from "../../../hooks/useSwipeGesture";
 import {
   clampRightPanelWidth,
   clampRightPanelWidthToViewport,
@@ -71,7 +72,8 @@ const PANEL_TABS: PanelTab[] = [
   },
 ];
 
-const SWIPE_CLOSE_THRESHOLD = 56;
+// A deliberate, held drag — not a stray flick while clicking or selecting.
+const SWIPE_CLOSE_THRESHOLD = 120;
 const EDGE_SWIPE_OPEN_THRESHOLD = 48;
 const EDGE_SWIPE_ZONE_WIDTH = 28;
 
@@ -104,8 +106,19 @@ export function RightPanel({
   );
   const [previewWidth, setPreviewWidth] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
-  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
-  const [edgeSwipeStartX, setEdgeSwipeStartX] = useState<number | null>(null);
+  const closeSwipe = useSwipeGesture({
+    direction: "right",
+    threshold: SWIPE_CLOSE_THRESHOLD,
+    onSwipe: closePanel,
+    disabled: isResizing,
+  });
+  const openSwipe = useSwipeGesture({
+    direction: "left",
+    threshold: EDGE_SWIPE_OPEN_THRESHOLD,
+    onSwipe: openPanel,
+    onTap: openPanel,
+    ignoreInteractive: false,
+  });
   const [activeTabId, setActiveTabId] = useState(PANEL_TABS[0]?.id ?? "");
   const activeTab =
     PANEL_TABS.find((tab) => tab.id === activeTabId) ?? PANEL_TABS[0];
@@ -223,33 +236,7 @@ export function RightPanel({
               animate={{ x: 0 }}
               exit={{ x: 24 }}
               transition={{ duration: 0.16, ease: "easeOut" }}
-              onPointerDown={(event) => {
-                if (isResizing) return;
-                // Drag-selecting text in a field must not swipe the panel shut.
-                if (
-                  event.target instanceof Element &&
-                  event.target.closest("input, textarea, select")
-                )
-                  return;
-                setSwipeStartX(event.clientX);
-              }}
-              onPointerMove={(event) => {
-                if (swipeStartX === null) return;
-                const deltaX = event.clientX - swipeStartX;
-                if (deltaX >= SWIPE_CLOSE_THRESHOLD) {
-                  closePanel();
-                  setSwipeStartX(null);
-                }
-              }}
-              onPointerUp={(event) => {
-                if (swipeStartX === null) return;
-                const deltaX = event.clientX - swipeStartX;
-                if (deltaX >= SWIPE_CLOSE_THRESHOLD) {
-                  closePanel();
-                }
-                setSwipeStartX(null);
-              }}
-              onPointerCancel={() => setSwipeStartX(null)}
+              {...closeSwipe}
             >
               <div className="window-card flex min-h-0 flex-1 flex-col">
                 {/* Tab strip — doubles as the title bar, so its gaps drag the window */}
@@ -308,6 +295,7 @@ export function RightPanel({
               {layoutMode === "docked" ? (
                 <div
                   aria-label="Resize right panel"
+                  data-no-swipe
                   onPointerDown={(event) => {
                     event.preventDefault();
                     setIsResizing(true);
@@ -325,29 +313,7 @@ export function RightPanel({
               exit={{ x: 12 }}
               transition={{ duration: 0.2, ease: "easeInOut" }}
               style={{ width: EDGE_SWIPE_ZONE_WIDTH }}
-              onPointerDown={(event) => {
-                setEdgeSwipeStartX(event.clientX);
-              }}
-              onPointerMove={(event) => {
-                if (edgeSwipeStartX === null) return;
-                const deltaX = edgeSwipeStartX - event.clientX;
-                if (deltaX >= EDGE_SWIPE_OPEN_THRESHOLD) {
-                  openPanel();
-                  setEdgeSwipeStartX(null);
-                }
-              }}
-              onPointerUp={(event) => {
-                if (edgeSwipeStartX === null) return;
-                const deltaX = edgeSwipeStartX - event.clientX;
-                if (
-                  deltaX >= EDGE_SWIPE_OPEN_THRESHOLD ||
-                  Math.abs(deltaX) < 8
-                ) {
-                  openPanel();
-                }
-                setEdgeSwipeStartX(null);
-              }}
-              onPointerCancel={() => setEdgeSwipeStartX(null)}
+              {...openSwipe}
             >
               <button
                 type="button"
