@@ -1,7 +1,7 @@
 ---
 /**
  * Live playground for the task language parser. Runs the app's real
- * `parseTaskChatInput` (src/components/tasks/functions/parseTokens.ts) in the
+ * `parseTaskChatInput` (src/features/tasks/parsing/parseTokens.ts) in the
  * browser, so the output here is exactly what the app would produce.
  */
 const examples = [
@@ -45,7 +45,7 @@ const examples = [
 </div>
 
 <script>
-  import { parseTaskChatInput } from "../../../../src/components/tasks/functions/parseTokens";
+  import { parseTaskChatInput } from "../../../../src/features/tasks/parsing/parseTokens";
 
   for (const root of document.querySelectorAll<HTMLElement>(".parser-playground")) {
     const input = root.querySelector<HTMLInputElement>(".pp-input")!;

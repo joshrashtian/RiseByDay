@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicU64;
 
 use crate::oauth_loopback::{self, OauthCallback};
 
-/// Must match `GOOGLE_REDIRECT_PORT` in `src/lib/integrations/google/config.ts`.
+/// Must match `GOOGLE_REDIRECT_PORT` in `src/features/integrations/google/config.ts`.
 pub const REDIRECT_PORT: u16 = 14566;
 
 static LISTENER_GENERATION: AtomicU64 = AtomicU64::new(0);

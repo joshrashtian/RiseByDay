@@ -85,7 +85,7 @@ imports. Copy them into a CLI or React Native project as-is:
 |---|---|
 | `src/types/index.ts` | Domain model — `Task`, `BlockConfig`, `CategoryConfig`, … |
 | `src/types/database.ts` | Row / Insert / Update types + the `Database` generic |
-| `src/lib/cloud/mappers.ts` | Pure converters between the two |
+| `src/cloud/mappers.ts` | Pure converters between the two |
 
 ```ts
 import { createClient } from "@supabase/supabase-js";

@@ -1,5 +1,5 @@
 // Shared look for compact filter/toolbar controls (search boxes, dropdown
-// triggers, toggle buttons). Matches src/ui/settings/FileSelect.tsx so every
+// triggers, toggle buttons). Matches src/features/settings/components/FileSelect.tsx so every
 // control in a filter row reads as one set. Merge extras with twMerge.
 
 /** Shape, surface, text and hover. Every filter control starts here. */

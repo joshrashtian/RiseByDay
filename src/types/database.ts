@@ -11,7 +11,7 @@
 //   export const supabase = createClient<Database>(url, key);
 //
 // Rows use snake_case and ISO-8601 strings, exactly what PostgREST returns.
-// `src/lib/cloud/mappers.ts` converts between these and the domain types.
+// `src/cloud/mappers.ts` converts between these and the domain types.
 //
 // Regenerating instead of hand-editing:
 //   supabase gen types typescript --project-id <ref> > src/types/database.ts

@@ -1,6 +1,6 @@
 import React from 'react'
 import { twMerge } from 'tailwind-merge'
-import { MultiSelect } from '@/components/base/input/multi-select'
+import { MultiSelect } from '@/ui/input/multi-select'
 import { filterActiveClass, filterControlClass, filterFocusClass } from './filterControl'
 
 type FilterSelectProps = Omit<React.ComponentProps<typeof MultiSelect>, 'size' | 'triggerClassName'>

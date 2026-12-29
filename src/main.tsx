@@ -1,19 +1,19 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
-import App from "./App";
-import ContextMenuProvider from "./providers/ContextMenuProvider";
-import PopupProvider from "./providers/PopupProvider";
-import { DayTransitionProvider } from "./providers/DayTransitionProvider";
-import { ProfileProvider } from "./providers/ProfileProvider";
-import { RightPanelProvider } from "./providers/RightPanelProvider";
-import GuideProvider from "./providers/GlobalHelpProvider";
-import { MotionPreferenceProvider } from "./providers/MotionPreferenceProvider";
-import { applyTheme, readPersistedThemePreference } from "./lib/appTheme";
-import { applyColorTheme, readPersistedColorTheme } from "./lib/colorThemes";
-import { installTaskUndo, installUndoShortcuts } from "./stores/undoStore";
-import { startIntegrationsConfig } from "./stores/integrationsConfigStore";
-import { migrateLegacySpotifyClientId } from "./stores/spotifyStore";
+import App from "./app/App";
+import ContextMenuProvider from "./app/providers/ContextMenuProvider";
+import PopupProvider from "./app/providers/PopupProvider";
+import { DayTransitionProvider } from "./app/providers/DayTransitionProvider";
+import { ProfileProvider } from "./app/providers/ProfileProvider";
+import { RightPanelProvider } from "./app/providers/RightPanelProvider";
+import GuideProvider from "./app/providers/GlobalHelpProvider";
+import { MotionPreferenceProvider } from "./app/providers/MotionPreferenceProvider";
+import { applyTheme, readPersistedThemePreference } from "./features/themes/appTheme";
+import { applyColorTheme, readPersistedColorTheme } from "./features/themes/colorThemes";
+import { installTaskUndo, installUndoShortcuts } from "./features/undo/undoStore";
+import { startIntegrationsConfig } from "./features/integrations/integrationsConfigStore";
+import { migrateLegacySpotifyClientId } from "./features/integrations/spotify/spotifyStore";
 
 // Before anything renders, so every component picks up the recording task
 // actions.

@@ -28,23 +28,44 @@ There is no test suite.
 
 **`@/` path alias** maps to `src/`.
 
+### Folder layout (`src/`)
+
+Code is grouped **by feature**, not by file type.
+
+| Folder | What lives there |
+|---|---|
+| `main.tsx` | Entry point: mounts the providers and `App` |
+| `app/` | `App.tsx` (router), `App.css`, `providers/`, app-wide `hooks/`, and `shell/` (sidebar, right panel, breadcrumbs) |
+| `features/<name>/` | Everything for one feature: screens, components, store, hooks and helpers |
+| `cloud/` | Supabase client, API client, row mappers, and `sync/` |
+| `ui/` | Shared presentational controls (buttons, inputs, selects, date picker, icons) |
+| `lib/` | Small app-wide helpers that belong to no feature (feature flags, zoom, Tauri detection) |
+| `types/` | Shared types |
+| `assets/` | Fonts, audio, images. The docs site loads fonts from here |
+
+Features: `auth`, `blocks`, `calendar`, `cognition` (command bar and its window),
+`home`, `integrations` (`canvas`, `google`, `hevy`, `ics`, `oauth`, `spotify`,
+`weather`), `pomodoro`, `projects`, `settings`, `social`, `sounds`, `tasks`,
+`themes`, `toolkit`, `undo`, `welcome`.
+
+A feature's screen and store sit at the top of its folder. Larger features add
+subfolders (`components/`, `hooks/`, `lib/`, `pages/`, `views/`, `sections/`);
+small ones stay flat. Import with `./` or `../` inside a feature and `@/` across
+features.
+
 ### Entry point & provider tree
 
 `src/main.tsx` wraps everything in:
 ```
-StyleProvider → ThemeRegistryProvider → GuideProvider → ContextMenuProvider
-  → PopupProvider → DayTransitionProvider → ProfileProvider → App
+MotionPreferenceProvider → GuideProvider → ContextMenuProvider → PopupProvider
+  → DayTransitionProvider → ProfileProvider → RightPanelProvider → App
 ```
 
-`src/App.tsx` owns the top-level router, sidebar layout, and the settings modal (opened as an overlay on top of `/`, not a real route).
+`src/app/App.tsx` owns the top-level router, sidebar layout, and the settings modal (opened as an overlay on top of `/`, not a real route).
 
-### Screens (`src/screens/`)
+### State
 
-Each file is a full-page component: `HomeScreen`, `TasksScreen` (nested routes via `/*`), `CalendarScreen` (nested routes via `/*`; Blocks lives at `/calendar/blocks`), `PomodoroScreen`, `SettingsScreen`, `ToolkitScreen`, `AppsScreen`, plus integrations under `screens/integrations/`.
-
-### State (`src/stores/`)
-
-All stores use Zustand `persist` to localStorage:
+Each store sits at the top of its feature folder. The persisted ones use Zustand `persist` to localStorage:
 
 | Store | Key | What it holds |
 |---|---|---|
@@ -55,7 +76,7 @@ All stores use Zustand `persist` to localStorage:
 | `calendarIntegrationsStore` | *(calendars)* | Connected calendar configs |
 | `spotifyStore` | `risebyday-spotify` | Spotify tokens + accumulated play log |
 
-`settingsStore` is the configuration hub — it holds `blockConfigs` (time-of-day blocks), `categoryConfigs`, `homeVisualPrefs`, `sidebar` state (mode, width, nav order), `audioPrefs`, and `customSounds`.
+`settingsStore` is the configuration hub — it holds `blockConfigs` (time-of-day blocks), `categoryConfigs`, `sidebar` state (mode, width, nav order), `audioPrefs`, and `customSounds`.
 
 ### Cloud (Supabase)
 
@@ -66,14 +87,14 @@ project. `supabase/README.md` covers the dev/prod split and the sync contract.
 
 | Layer | File |
 |---|---|
-| Typed client | `src/utils/supabase.ts` (`createClient<Database>`) |
-| Auth | `src/stores/authStore.ts` |
-| Task sync | `src/lib/tasksSync.ts` — `syncNow()` pushes dirty rows, then pulls a delta |
-| Category sync | `src/lib/categoriesSync.ts` — three-way merge against a persisted last-synced snapshot; runs at the start of `syncNow()` |
+| Typed client | `src/cloud/supabase.ts` (`createClient<Database>`) |
+| Auth | `src/features/auth/authStore.ts` |
+| Task sync | `src/cloud/sync/tasksSync.ts` — `syncNow()` pushes dirty rows, then pulls a delta |
+| Category sync | `src/cloud/sync/categoriesSync.ts` — three-way merge against a persisted last-synced snapshot; runs at the start of `syncNow()` |
 | Row types | `src/types/database.ts` — hand-maintained mirror of the SQL |
-| Row ⇄ domain | `src/lib/cloud/mappers.ts` — pure, no React |
+| Row ⇄ domain | `src/cloud/mappers.ts` — pure, no React |
 
-`src/types/index.ts`, `src/types/database.ts` and `src/lib/cloud/mappers.ts` are
+`src/types/index.ts`, `src/types/database.ts` and `src/cloud/mappers.ts` are
 the portable set: copy them into a CLI or React Native client and the only
 change needed is the `@/` path alias.
 
@@ -95,12 +116,12 @@ calendar listening rail are all hidden; the code stays in place.
 | Layer | File |
 |---|---|
 | OAuth loopback listener | `src-tauri/src/spotify_oauth.rs` (`spotify_oauth_listen`) |
-| Flow config | `src/lib/integrations/spotify/config.ts` |
-| PKCE helpers | `src/lib/integrations/spotify/pkce.ts` |
-| Web API client | `src/lib/integrations/spotify/api.ts` |
-| Log merge / day grouping | `src/lib/integrations/spotify/history.ts` |
-| Store | `src/stores/spotifyStore.ts` |
-| Right panel tab | `src/components/global/rightpanel/SpotifyListeningHistory.tsx` |
+| Flow config | `src/features/integrations/spotify/config.ts` |
+| PKCE helpers | `src/features/integrations/oauth/pkce.ts` |
+| Web API client | `src/features/integrations/spotify/api.ts` |
+| Log merge / day grouping | `src/features/integrations/spotify/history.ts` |
+| Store | `src/features/integrations/spotify/spotifyStore.ts` |
+| Right panel tab | `src/features/integrations/spotify/SpotifyListeningHistory.tsx` |
 
 Auth is **Authorization Code + PKCE** — a desktop app cannot hold a client
 secret. Rust binds a one-shot `TcpListener` on `127.0.0.1:14565` to catch the
@@ -115,23 +136,23 @@ minutes while the window is visible, and `mergePlays` dedupes on Spotify's
 connected, and the log is capped at `MAX_STORED_PLAYS` because it lives in
 localStorage.
 
-### Providers (`src/providers/`)
+### Providers (`src/app/providers/`)
 
-- **`StyleProvider`** — clock style registry; `getClockStyle(id)` resolves a `ClockStylePrototype`
 - **`ContextMenuProvider`** — right-click menus via `contextMenu.openMenu(event, items)`
-- **`PopupProvider`** — modal popup system; consumers call `openPopup(content)` / `closePopup()`
+- **`PopupProvider`** — modal popup system; `usePopup()` returns `open(content)` / `close()`
 - **`DayTransitionProvider`** — focus mode toggle (current-block vs all-day)
 - **`ProfileProvider`** — profile bottom sheet; `openProfile()` from `useProfile()`
+- **`RightPanelProvider`** — right panel state, via `useRightPanel()`
 
-### Theme system (`src/themes/`)
+### Theme system (`src/features/themes/`)
 
-`HomeThemeDefinition` bundles a `ClockTemplate` (which renderer to use), Tailwind class tokens for the home surface, and optional `ClockStylePrototype` overrides. Themes register via `ThemeRegistryProvider`. The `clockStyle` field in `homeVisualPrefs` is the active theme ID.
+Color themes are JSON files. Built-in ones live in `presets/`; `colorThemes.ts` parses them and `main.tsx` applies the saved one before first paint. User themes are files on disk, read through `src-tauri/src/user_themes.rs` and held in `userThemesStore`. `appTheme.ts` handles light / dark / system.
 
-### Sidebar (`src/components/global/sidebar.tsx`)
+### Sidebar (`src/app/shell/sidebar/sidebar.tsx`)
 
-Three content modes: `"tasks"` | `"social"` | `"apps"`. In tasks mode, `SidebarTasksDrawer` renders a swipe-up panel showing today's tasks (filtered by active block when on `/`). Nav items support drag-to-reorder (Framer Motion `Reorder`). Width snaps to 220 / 240 / 320 / 520 px.
+Three content modes: `"tasks"` | `"social"` | `"apps"`. In tasks mode, `SidebarProjectsList` lists projects; today's tasks live in the right panel (`TodayTasksPanel`). Nav items support drag-to-reorder (Framer Motion `Reorder`). Width snaps to 220 / 240 / 320 / 520 px.
 
-**Adaptive layout.** Independently of the content mode, the sidebar picks a *layout mode* from the app's width (`useAppViewportWidth` → `resolveSidebarLayoutMode` in `src/lib/sidebarLayout.ts`), surfaced as `data-sidebar-layout`:
+**Adaptive layout.** Independently of the content mode, the sidebar picks a *layout mode* from the app's width (`useAppViewportWidth` → `resolveSidebarLayoutMode` in `src/app/shell/sidebar/sidebarLayout.ts`), surfaced as `data-sidebar-layout`:
 
 | Layout mode | App width | Behavior |
 |---|---|---|
@@ -153,12 +174,11 @@ The Rust shell builds the native macOS menu and emits Tauri events to the fronte
 - **Blocks** — named time ranges (e.g., "Morning", "Deep Work") stored as `BlockConfig[]` in settings. Tasks have an optional `block` field. The home screen shows tasks scoped to the current active block.
 - **Categories** — `CategoryConfig[]` in settings; tasks have an optional `category` string matching a config name.
 - **ICS import** — tasks with `kind: "ics"` are imported calendar events; they carry an `icsUid` for dedup and are non-draggable.
-- **Recurrence** — tasks carry a `TaskRecurrence` object; `advanceRecurrenceDate` in `src/lib/taskDates.ts` handles the next-date logic.
-- **Clock/visual styles** — `ClockTemplate` picks the renderer; `ClockStylePrototype` holds the full Tailwind class tree for layout. The home style window (`/home/style`) is a separate Tauri window for live style editing.
+- **Recurrence** — tasks carry a `TaskRecurrence` object; `advanceRecurrenceDate` in `src/features/tasks/lib/taskDates.ts` handles the next-date logic.
 
 ### Utility conventions
 
-- `src/lib/` — pure functions with no React imports (date math, block utils, task filtering, sound loading)
+- A feature's `lib/` holds its non-UI helpers (date math, sorting, filtering)
 - `src/types/index.ts` — all shared TypeScript types; import via `@/types`
-- `src/ui/` — low-level presentational primitives (e.g., `BottomSheet`, `CognitionBar`)
+- `src/ui/` — low-level presentational primitives (e.g., `BottomSheet`, `Button`)
 - `tailwind-merge` (`twMerge`) is the standard for conditional class merging

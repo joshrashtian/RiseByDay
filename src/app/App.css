@@ -1,0 +1,711 @@
+@import "tailwindcss";
+
+/*
+ * Dark mode is driven by a `dark` class on <html>, not by the OS directly.
+ * `src/features/themes/appTheme.ts` owns that class and resolves the "system" preference,
+ * so the user can override their OS setting from Settings → Appearance.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic color tokens. Every surface/text/border color in the app comes from
+ * this list — components write `bg-surface text-muted border-line` and never
+ * pair a light color with a `dark:` counterpart, so a new component cannot
+ * forget its dark half.
+ *
+ *   canvas  page background      ink     primary text
+ *   surface cards, panels        muted   secondary text
+ *   raised  popups, menus        faint   placeholder / tertiary text
+ *   sunken  inputs, wells        line    borders and dividers
+ */
+:root {
+  /*
+   * Base token values (canvas, ink, accent, …) are not set here. They come
+   * from the active theme JSON in src/features/themes/presets/, injected by
+   * src/features/themes/colorThemes.ts before first paint.
+   *
+   * Component tokens default to a base token; a theme can override any of
+   * them under "components" (e.g. a dark sidebar on a light app).
+   */
+  --sidebar-bg: var(--sunken);
+  --sidebar-ink: var(--muted);
+  --sidebar-ink-active: var(--ink);
+  --sidebar-item-hover: var(--line);
+  --sidebar-item-active: transparent;
+  --sidebar-line: var(--line);
+
+  --input-bg: var(--sunken);
+  --input-line: var(--line);
+  --input-focus: var(--accent);
+
+  --card-bg: var(--surface);
+  --card-line: var(--line);
+
+  --popover-bg: var(--raised);
+
+  /* Time-of-day tints for the Blocks screen rows. */
+  --block-tint-morning: linear-gradient(135deg, #e0f2fe 0%, #dbeafe 45%, #ede9fe 100%);
+  --block-tint-afternoon: linear-gradient(135deg, #fef3c7 0%, #fed7aa 52%, #fdba74 100%);
+}
+
+.dark {
+  --block-tint-morning: linear-gradient(
+    135deg,
+    rgb(12 74 110 / 0.4) 0%,
+    rgb(30 58 138 / 0.35) 45%,
+    rgb(76 29 149 / 0.35) 100%
+  );
+  --block-tint-afternoon: linear-gradient(
+    135deg,
+    rgb(120 53 15 / 0.4) 0%,
+    rgb(154 52 18 / 0.35) 52%,
+    rgb(180 83 9 / 0.35) 100%
+  );
+}
+
+/*
+ * `inline` keeps the var reference in the generated utility instead of
+ * resolving it at build time — that is what lets `.dark` re-point a token.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-soft: var(--secondary-soft);
+
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+
+  --color-overlay: var(--overlay);
+
+  --color-sidebar: var(--sidebar-bg);
+  --color-sidebar-ink: var(--sidebar-ink);
+  --color-sidebar-ink-active: var(--sidebar-ink-active);
+  --color-sidebar-item-hover: var(--sidebar-item-hover);
+  --color-sidebar-item-active: var(--sidebar-item-active);
+  --color-sidebar-line: var(--sidebar-line);
+
+  --color-input: var(--input-bg);
+  --color-input-line: var(--input-line);
+  --color-input-focus: var(--input-focus);
+
+  --color-card: var(--card-bg);
+  --color-card-line: var(--card-line);
+
+  --color-popover: var(--popover-bg);
+}
+
+@layer components {
+  /*
+   * The rounded cards the window is made of: the page and the right panel sit
+   * on the sidebar-colored window background with a slim gutter between them.
+   */
+  .window-card {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background-color: var(--canvas);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
+    /* Cards sit on canvas, so sidebar tokens used inside one fall back to the
+       page colors instead of a theme's sidebar overrides. */
+    --sidebar-ink: var(--muted);
+    --sidebar-ink-active: var(--ink);
+    --sidebar-item-hover: var(--sunken);
+    --sidebar-item-active: var(--sunken);
+    --sidebar-line: var(--line);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .calendar-drop-active {
+    outline: 2px solid rgb(56 189 248 / 0.85);
+    outline-offset: -2px;
+    background-color: rgb(56 189 248 / 0.12);
+  }
+}
+
+/*
+ * Discrete weights (not ranges): WebKit/WKWebView used by Tauri often ignores
+ * font-weight ranges in @font-face; with font-synthesis: none, bold utilities
+ * would otherwise match no face and stay visually regular. Satoshi is a
+ * variable font, so every face points at the same file and the declared
+ * weight drives its wght axis.
+ */
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 300;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-Variable.ttf")
+    format("truetype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi/Satoshi-VariableItalic.ttf")
+    format("truetype");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Google Sans Code (Nerd Font Mono build) — discrete weights for WKWebView */
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-Light.ttf")
+    format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-LightItalic.ttf")
+    format("truetype");
+  font-weight: 300;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-Regular.ttf")
+    format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-Italic.ttf")
+    format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-Medium.ttf")
+    format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-MediumItalic.ttf")
+    format("truetype");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-SemiBold.ttf")
+    format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-SemiBoldItalic.ttf")
+    format("truetype");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-Bold.ttf")
+    format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-BoldItalic.ttf")
+    format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-ExtraBold.ttf")
+    format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../assets/fonts/mono/GoogleSansCodeNerdFontMono-ExtraBoldItalic.ttf")
+    format("truetype");
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Soopafresh";
+  src: url("../assets/fonts/soopafresh/soopafre.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Soopafresh";
+  src: url("../assets/fonts/soopafresh/soopafre.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Soopafresh";
+  src: url("../assets/fonts/soopafresh/soopafre.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Soopafresh";
+  src: url("../assets/fonts/soopafresh/soopafre.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Soopafresh";
+  src: url("../assets/fonts/soopafresh/soopafre.ttf") format("truetype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* PP Neue Montreal — discrete weights for WKWebView */
+@font-face {
+  font-family: "PP Neue Montreal";
+  src: url("../assets/fonts/ppneue/PPNeueMontreal-Thin.otf") format("opentype");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PP Neue Montreal";
+  src: url("../assets/fonts/ppneue/PPNeueMontreal-Book.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PP Neue Montreal";
+  src: url("../assets/fonts/ppneue/PPNeueMontreal-Italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PP Neue Montreal";
+  src: url("../assets/fonts/ppneue/PPNeueMontreal-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Eudoxus Sans — discrete weights for WKWebView */
+@font-face {
+  font-family: "Eudoxus Sans";
+  src: url("../assets/fonts/eudoxus_sans/EudoxusSans-ExtraLight.ttf")
+    format("truetype");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Eudoxus Sans";
+  src: url("../assets/fonts/eudoxus_sans/EudoxusSans-Light-BF659b6cb2036b5.ttf")
+    format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Eudoxus Sans";
+  src: url("../assets/fonts/eudoxus_sans/EudoxusSans-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Eudoxus Sans";
+  src: url("../assets/fonts/eudoxus_sans/EudoxusSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Eudoxus Sans";
+  src: url("../assets/fonts/eudoxus_sans/EudoxusSans-ExtraBold-BF659b6cb1b96c9.ttf")
+    format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Nippo — discrete weights for WKWebView */
+@font-face {
+  font-family: "Nippo";
+  src: url("../assets/fonts/Nippo_Complete/Fonts/WEB/fonts/Nippo-Extralight.woff2")
+    format("woff2");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nippo";
+  src: url("../assets/fonts/Nippo_Complete/Fonts/WEB/fonts/Nippo-Light.woff2")
+    format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nippo";
+  src: url("../assets/fonts/Nippo_Complete/Fonts/WEB/fonts/Nippo-Regular.woff2")
+    format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nippo";
+  src: url("../assets/fonts/Nippo_Complete/Fonts/WEB/fonts/Nippo-Medium.woff2")
+    format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nippo";
+  src: url("../assets/fonts/Nippo_Complete/Fonts/WEB/fonts/Nippo-Bold.woff2")
+    format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Soopafresh", "Satoshi", ui-sans-serif, sans-serif;
+  --font-ppneue: "PP Neue Montreal", ui-sans-serif, system-ui, sans-serif;
+  --font-eudoxus: "Eudoxus Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-nippo: "Nippo", ui-sans-serif, system-ui, sans-serif;
+}
+
+.logo.vite:hover {
+  filter: drop-shadow(0 0 2em #747bff);
+}
+
+.logo.react:hover {
+  filter: drop-shadow(0 0 2em #61dafb);
+}
+:root {
+  font-family:  "Eudoxus Sans", "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+
+  color: var(--ink);
+  background-color: var(--canvas);
+  /* Native scrollbars, form controls and the Tauri window chrome follow this. */
+  color-scheme: light;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+body,
+#root {
+  background-color: transparent;
+}
+
+html[data-window="cognition"],
+html[data-window="cognition"] body,
+html[data-window="cognition"] #root {
+  background-color: transparent;
+}
+
+#app-zoom-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+[data-tauri-drag-region] {
+  app-region: drag;
+  -webkit-app-region: drag;
+}
+
+[data-tauri-drag-region="false"],
+[data-tauri-drag-region] :is(button, a, input) {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+
+.animate-spin-slow {
+  animation: spin 15s linear infinite;
+}
+
+
+.logo {
+  height: 6em;
+  padding: 1.5em;
+  will-change: filter;
+  transition: 0.75s;
+}
+
+.logo.tauri:hover {
+  filter: drop-shadow(0 0 2em #24c8db);
+}
+
+.row {
+  display: flex;
+  justify-content: center;
+}
+
+h1 {
+  text-align: center;
+}
+
+
+button {
+  cursor: pointer;
+}
+
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Task popup — Untitled select menus aligned to zinc glass UI */
+.task-popup-form [role="option"][data-hovered] > div,
+.task-popup-form [role="option"][data-focused] > div {
+  background-color: rgb(244 244 245);
+}
+
+.dark .task-popup-form [role="option"][data-hovered] > div,
+.dark .task-popup-form [role="option"][data-focused] > div {
+  background-color: rgb(39 39 42);
+}
+
+.task-popup-form [role="option"][data-selected] svg {
+  color: rgb(24 24 27);
+}
+
+.dark .task-popup-form [role="option"][data-selected] svg {
+  color: rgb(244 244 245);
+}
+/* Appearance → Animations: None. Near-zero (not 0) durations so
+   transitionend / animationend listeners still fire. */
+html[data-motion="none"] *,
+html[data-motion="none"] *::before,
+html[data-motion="none"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

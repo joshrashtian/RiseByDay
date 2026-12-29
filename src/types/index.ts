@@ -321,7 +321,7 @@ export type SpotifyTokens = {
 };
 
 // ── Color themes ────────────────────────────────────────────────────────────
-// The shape of a theme JSON file (see `src/themes/`). Values must be hex,
+// The shape of a theme JSON file (see `src/features/themes/presets/`). Values must be hex,
 // rgb()/rgba() or hsl()/hsla() so the same file can drive a React Native
 // client — no CSS variables, gradients or url().
 

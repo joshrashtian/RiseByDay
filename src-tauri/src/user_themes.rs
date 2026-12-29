@@ -2,7 +2,7 @@
 //!
 //! Themes live as plain files so people can keep them long term, back them up,
 //! share them, and edit them in a text editor. Rust only moves bytes around;
-//! parsing and validation happen in `src/lib/colorThemes.ts`, the same code
+//! parsing and validation happen in `src/features/themes/colorThemes.ts`, the same code
 //! path as an in-app import.
 
 use std::fs;
