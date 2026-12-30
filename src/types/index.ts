@@ -31,12 +31,20 @@ export type CanvasTaskMetadata = {
   assignmentUrl?: string;
 };
 
+/** Which `.ics` file an imported event came from, so one can be removed alone. */
+export type IcsTaskSource = {
+  file: string;
+  /** The calendar's own name inside the file. */
+  calendar?: string;
+};
+
 export type TaskMetadata = {
   class?: {
     location?: string;
     grade?: string;
   };
   canvas?: CanvasTaskMetadata;
+  ics?: IcsTaskSource;
 };
 
 export type Task = {

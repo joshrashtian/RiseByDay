@@ -1,19 +1,22 @@
 -- ---------------------------------------------------------------------------
 -- 0200 · Profiles
 --
--- One row per auth user. Mirrors the `Profile` type in src/providers/
--- ProfileProvider.tsx and is the row every other table hangs off of.
+-- One row per auth user, with the columns of Supabase's starter `profiles`
+-- table, which is what the live project was created from.
+--
+-- Every signed-in user can read every row, so nothing private belongs here.
+-- Emails stay in auth.users.
 -- ---------------------------------------------------------------------------
 
 create table if not exists public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
-  email        text,
-  display_name text,
+  -- The user's real name. Null until they or their sign-up metadata set it.
+  full_name    text,
   avatar_url   text,
+  website      text,
   -- Public handle for the social screen. Case-insensitive-unique via the
   -- lower() index below; null until the user picks one.
   username     text,
-  created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
 
@@ -38,15 +41,12 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, display_name, avatar_url)
+  insert into public.profiles (id, full_name, avatar_url)
   values (
     new.id,
-    new.email,
     coalesce(
-      new.raw_user_meta_data ->> 'display_name',
       new.raw_user_meta_data ->> 'full_name',
-      new.raw_user_meta_data ->> 'name',
-      split_part(coalesce(new.email, ''), '@', 1)
+      new.raw_user_meta_data ->> 'name'
     ),
     new.raw_user_meta_data ->> 'avatar_url'
   )
@@ -61,8 +61,8 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- Backfill for users that already exist (re-runnable).
-insert into public.profiles (id, email, display_name)
-select u.id, u.email, split_part(coalesce(u.email, ''), '@', 1)
+insert into public.profiles (id)
+select u.id
 from auth.users u
 on conflict (id) do nothing;
 

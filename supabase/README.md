@@ -111,11 +111,15 @@ produces a compatible file — you just lose those shapes.
 
 Things the schema assumes that aren't obvious from the DDL:
 
-- **`tasks.updated_at` is owned by the client.** Sync uses it both as the delta
-  cursor (`.gt("updated_at", lastPulledAt)`) and as the last-write-wins token,
-  so there is deliberately no `touch_updated_at` trigger on `tasks`. Every
-  other table has one. If you switch to server time, switch the client's cursor
-  to the server's timestamp at the same time or clock skew will skip rows.
+- **`tasks.updated_at` is owned by the client.** It is the last-write-wins
+  token, so there is deliberately no `touch_updated_at` trigger on `tasks`.
+  Every other table has one.
+- **Pull tasks by `server_updated_at`, not `updated_at`.** The server stamps it
+  on every write (migration `1200`). An edit made offline arrives late with an
+  old `updated_at`, so a cursor on that column would skip it.
+- **Pull before you push, and push only what changed.** A client must compare
+  its copies with the server's before writing: nothing on the server rejects an
+  upsert that is older than the row it replaces.
 - **Deletes are soft.** Deleting writes `deleted_at` so other devices see the
   delete on their next pull. Purge old tombstones periodically:
   `delete from public.tasks where deleted_at < now() - interval '90 days';`

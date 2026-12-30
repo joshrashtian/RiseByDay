@@ -1,11 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { isAxiosError } from "axios";
-import { api } from "@/cloud/api";
+import { api, isApiUnavailable } from "@/cloud/api";
 import { supabase } from "@/cloud/supabase";
 
 /** Config writes go through the RiseByDay API; builds without VITE_API_URL
- * write to Supabase directly. Reads always go to Supabase. */
+ * write to Supabase directly, as does any write while the API is unreachable. Reads always go to Supabase. */
 const hasApi = Boolean(import.meta.env.VITE_API_URL);
 
 type NamedConfig = { name: string };
@@ -78,7 +78,7 @@ export function createNamedConfigSync<C extends NamedConfig, R extends NamedRow>
       } catch (err) {
         // Created on another device since our fetch; the next pull adopts it.
         if (isAxiosError(err) && err.response?.status === 409) return null;
-        throw err;
+        if (!isApiUnavailable(err)) throw err;
       }
     }
     const { data, error } = await supabase
@@ -96,8 +96,12 @@ export function createNamedConfigSync<C extends NamedConfig, R extends NamedRow>
   async function updateRemote(id: string, config: C, sortOrder: number) {
     const changes = fieldsOf(config, sortOrder);
     if (hasApi) {
-      await api.patch(`${spec.apiBase}/update/${id}`, changes);
-      return;
+      try {
+        await api.patch(`${spec.apiBase}/update/${id}`, changes);
+        return;
+      } catch (err) {
+        if (!isApiUnavailable(err)) throw err;
+      }
     }
     const { error } = await supabase
       .from(spec.table)
@@ -110,11 +114,12 @@ export function createNamedConfigSync<C extends NamedConfig, R extends NamedRow>
     if (hasApi) {
       try {
         await api.delete(`${spec.apiBase}/delete/${id}`);
+        return;
       } catch (err) {
         // Already gone (deleted on another device too).
-        if (!(isAxiosError(err) && err.response?.status === 404)) throw err;
+        if (isAxiosError(err) && err.response?.status === 404) return;
+        if (!isApiUnavailable(err)) throw err;
       }
-      return;
     }
     const { error } = await supabase.from(spec.table).delete().eq("id", id);
     if (error) throw error;

@@ -39,7 +39,8 @@ export function buildTaskNotifications(
 
     const start = DateTime.fromJSDate(task.dueDate);
     const time = start.toLocaleString(DateTime.TIME_SIMPLE);
-    const where = task.classLocation ? ` · ${task.classLocation}` : "";
+    const location = task.metadata?.class?.location ?? task.classLocation;
+    const where = location ? ` · ${location}` : "";
     const when = leadMinutes === 0 ? `Starting now · ${time}` : `Starts at ${time}`;
 
     items.push({

@@ -158,6 +158,8 @@ function TaskInfoPopup({
 
   const kindVisual = getTaskKindVisual(task.kind);
   const when = formatWhen(task);
+  // The top-level copy doesn't survive a restart or sync.
+  const location = task.metadata?.class?.location ?? task.classLocation;
   const repeats = recurrenceLabel(task);
   const tags = task.tags ?? [];
   const created = formatStamp(task.createdAt);
@@ -236,8 +238,8 @@ function TaskInfoPopup({
           </Field>
         ) : null}
         {repeats ? <Field label="Repeats">{repeats}</Field> : null}
-        {task.classLocation ? (
-          <Field label="Location">{task.classLocation}</Field>
+        {location ? (
+          <Field label="Location">{location}</Field>
         ) : null}
         {task.kind === "canvas-ics" &&
           <Field label="Class">{task.metadata?.canvas?.course}</Field>}

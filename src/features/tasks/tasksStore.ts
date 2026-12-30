@@ -13,6 +13,7 @@ import type {
 import {
   normalizeTaskTags,
   parseCanvasMetadata,
+  parseIcsSource,
   parseTaskKind,
   parseTaskRecurrence,
 } from "@/types/task";
@@ -23,6 +24,14 @@ import { playTaskSound } from "@/features/sounds/taskClickSounds";
 import { collectDescendantIds } from "./lib/subtasks";
 import { isOthersTask } from "@/features/projects/projects";
 import { reconcileGoogleEvents } from "@/features/integrations/google/reconcile";
+import {
+  icsSourceKey,
+  reconcileIcsFile,
+  type IcsFileImport,
+  type IcsImportResult,
+} from "@/features/integrations/ics/reconcile";
+import { mergeRemoteTasks, type SyncedVersions } from "@/cloud/sync/taskMerge";
+import type { TaskRow } from "@/types/database";
 
 import { migrateLocalStorageKey } from "@/lib/storageMigration";
 
@@ -38,8 +47,16 @@ type TasksState = {
   /** Ids created locally (addTask / duplicateTask) and not yet sent to the
    * API's create endpoint. Sync POSTs these instead of upserting them. */
   pendingCreateIds: string[];
-  /** ISO timestamp of the last successful Supabase pull. */
+  /** Written by builds before `pullCursor` existed; now only tells whether data
+   * with no `syncedUserId` had ever synced. */
   lastPulledAt: string | null;
+  /** Newest `server_updated_at` pulled from this user's own tasks. Null pulls
+   * everything. */
+  pullCursor: string | null;
+  /** Per task: the `updatedAt` (epoch ms) the server last confirmed. A task
+   * whose `updatedAt` differs is dirty. Persisted, so a relaunch doesn't
+   * re-push unchanged tasks over newer edits from other devices. */
+  syncedVersions: SyncedVersions;
   /** Per shared project: the newest `server_updated_at` pulled from it. A
    * project with no entry is pulled in full, so joining one fetches its
    * existing tasks. */
@@ -69,16 +86,17 @@ type TasksState = {
   setTaskTitle: (taskId: string, title: string) => void;
   /** Notes belong to the user on every kind, including imported feed tasks. */
   setTaskNotes: (taskId: string, notes: string) => void;
-  importIcsTasks: (
-    payloads: ImportIcsTaskPayload[],
-  ) => { imported: number; skipped: number };
+  /** Merges an `.ics` file; see `reconcileIcsFile` for the rules. Throws, with
+   * nothing changed, when the result is too big to save. */
+  importIcsFile: (file: IcsFileImport) => IcsImportResult;
   /** Reconciles imported Google events with a fresh fetch; see
    * `reconcileGoogleEvents` for what is updated, removed and kept. */
   importGoogleTasks: (
     payloads: ImportIcsTaskPayload[],
     scope: GoogleFetchScope,
   ) => { added: number; updated: number; removed: number };
-  removeAllIcsTasks: () => number;
+  /** Removes imported events: those from one source (`icsSourceKey`), or all. */
+  removeIcsTasks: (sourceKey?: string) => number;
   /**
    * Reconciles `canvas-ics` tasks with a fresh Canvas feed: adds new events,
    * refreshes feed-owned fields (title, dates, description, `metadata.canvas`)
@@ -89,7 +107,11 @@ type TasksState = {
   removeAllCanvasTasks: () => number;
   clearPendingDeletedIds: (ids: string[]) => void;
   clearPendingCreateIds: (ids: string[]) => void;
-  setLastPulledAt: (iso: string) => void;
+  setPullCursor: (iso: string) => void;
+  /** Records tasks the server accepted, at the version that was sent. */
+  markSynced: (tasks: Task[]) => void;
+  /** Merges pulled rows; see `mergeRemoteTasks` for the rules. */
+  applyRemoteRows: (rows: TaskRow[], hasProjectColumn: boolean) => void;
   setSharedCursor: (projectId: string, iso: string) => void;
   setSyncedUserId: (userId: string) => void;
   /** Drops local tasks and sync state so `userId` starts from a fresh pull. */
@@ -203,7 +225,13 @@ function reviveTask(raw: Record<string, unknown>): Task {
       ? (rawMetadata as Record<string, unknown>).canvas
       : undefined,
   );
-  const metadata = buildMetadata(classLocation, classGrade, canvasMetadata);
+  const icsSource = parseIcsSource(
+    rawMetadata && typeof rawMetadata === "object"
+      ? (rawMetadata as Record<string, unknown>).ics
+      : undefined,
+  );
+  const baseMetadata = buildMetadata(classLocation, classGrade, canvasMetadata);
+  const metadata = icsSource ? { ...baseMetadata, ics: icsSource } : baseMetadata;
 
   const parentIdRaw = (raw as Record<string, unknown>).parentId;
   const parentId =
@@ -278,6 +306,8 @@ export const useTasksStore = create<TasksState>()(
       pendingDeletedIds: [],
       pendingCreateIds: [],
       lastPulledAt: null,
+      pullCursor: null,
+      syncedVersions: {},
       sharedCursors: {},
       syncedUserId: null,
 
@@ -756,59 +786,25 @@ export const useTasksStore = create<TasksState>()(
           };
         }),
 
-      importIcsTasks: (payloads) => {
+      importIcsFile: (file) => {
         const s = get();
-        const existingUids = new Set(
-          s.tasks.flatMap((task) => (task.icsUid ? [task.icsUid] : [])),
+        const { tasks, removedIds, ...result } = reconcileIcsFile(
+          s.tasks,
+          file,
+          new Date(),
         );
-        const now = new Date();
-        const additions: Task[] = [];
-        let imported = 0;
-        let skipped = 0;
-
-        for (const payload of payloads) {
-          const title = payload.title.trim();
-          if (!title) {
-            skipped += 1;
-            continue;
-          }
-          if (existingUids.has(payload.icsUid)) {
-            skipped += 1;
-            continue;
-          }
-
-          existingUids.add(payload.icsUid);
-          imported += 1;
-          const classLocation = payload.classLocation?.trim() || undefined;
-          const category = payload.category?.trim() || undefined;
-          const description = payload.description?.trim() || undefined;
-
-          additions.push({
-            id: crypto.randomUUID(),
-            kind: "ics",
-            title,
-            done: false,
-            createdAt: now,
-            updatedAt: now,
-            dueDate: payload.dueDate,
-            ...(payload.endDate ? { endDate: payload.endDate } : {}),
-            ...(category ? { category } : {}),
-            ...(description ? { description } : {}),
-            ...(classLocation
-              ? {
-                  classLocation,
-                  metadata: { class: { location: classLocation } },
-                }
-              : {}),
-            icsUid: payload.icsUid,
+        try {
+          set({
+            tasks,
+            pendingDeletedIds: [...new Set([...s.pendingDeletedIds, ...removedIds])],
           });
+        } catch (err) {
+          // Too big for localStorage. Put the old list back, or every later
+          // edit would fail to save too.
+          set({ tasks: s.tasks, pendingDeletedIds: s.pendingDeletedIds });
+          throw err;
         }
-
-        if (additions.length > 0) {
-          set({ tasks: [...s.tasks, ...additions] });
-        }
-
-        return { imported, skipped };
+        return result;
       },
 
       importGoogleTasks: (payloads, scope) => {
@@ -838,21 +834,23 @@ export const useTasksStore = create<TasksState>()(
         return { added, updated, removed: removedIds.size };
       },
 
-      removeAllIcsTasks: () => {
+      removeIcsTasks: (sourceKey) => {
         const s = get();
-        const remaining = s.tasks.filter((task) => !isIcsTask(task));
-        const removed = s.tasks.length - remaining.length;
-        if (removed === 0) return 0;
-
         // Bulk removals need tombstones too, or sync leaves the rows live in
         // Postgres and a fresh sign-in pulls every one of them back.
-        const pendingDeletedIds = new Set(s.pendingDeletedIds);
-        for (const task of s.tasks) {
-          if (isIcsTask(task)) pendingDeletedIds.add(task.id);
-        }
-
-        set({ tasks: remaining, pendingDeletedIds: [...pendingDeletedIds] });
-        return removed;
+        const removedIds = new Set(
+          s.tasks
+            .filter(
+              (t) => isIcsTask(t) && (!sourceKey || icsSourceKey(t) === sourceKey),
+            )
+            .map((t) => t.id),
+        );
+        if (removedIds.size === 0) return 0;
+        set({
+          tasks: s.tasks.filter((t) => !removedIds.has(t.id)),
+          pendingDeletedIds: [...new Set([...s.pendingDeletedIds, ...removedIds])],
+        });
+        return removedIds.size;
       },
 
       importCanvasTasks: (payloads) => {
@@ -1000,7 +998,27 @@ export const useTasksStore = create<TasksState>()(
           pendingCreateIds: s.pendingCreateIds.filter((id) => !ids.includes(id)),
         })),
 
-      setLastPulledAt: (iso) => set({ lastPulledAt: iso }),
+      setPullCursor: (iso) => set({ pullCursor: iso }),
+
+      markSynced: (sent) => {
+        if (sent.length === 0) return;
+        set((s) => {
+          const live = new Set(s.tasks.map((t) => t.id));
+          // Also forgets tasks that are gone, so the map can't grow forever.
+          const syncedVersions = Object.fromEntries(
+            Object.entries(s.syncedVersions).filter(([id]) => live.has(id)),
+          );
+          for (const task of sent) {
+            if (live.has(task.id)) syncedVersions[task.id] = task.updatedAt.getTime();
+          }
+          return { syncedVersions };
+        });
+      },
+
+      applyRemoteRows: (rows, hasProjectColumn) => {
+        if (rows.length === 0) return;
+        set((s) => mergeRemoteTasks(s, rows, hasProjectColumn));
+      },
 
       setSharedCursor: (projectId, iso) =>
         set((s) => ({ sharedCursors: { ...s.sharedCursors, [projectId]: iso } })),
@@ -1013,6 +1031,8 @@ export const useTasksStore = create<TasksState>()(
           pendingDeletedIds: [],
           pendingCreateIds: [],
           lastPulledAt: null,
+          pullCursor: null,
+          syncedVersions: {},
           sharedCursors: {},
           syncedUserId: userId,
         }),
@@ -1024,10 +1044,14 @@ export const useTasksStore = create<TasksState>()(
           const tasks = task.icsUid
             ? s.tasks.filter((t) => t.id === task.id || t.icsUid !== task.icsUid)
             : [...s.tasks];
+          const syncedVersions = {
+            ...s.syncedVersions,
+            [task.id]: task.updatedAt.getTime(),
+          };
           const index = tasks.findIndex((t) => t.id === task.id);
-          if (index === -1) return { tasks: [...tasks, task] };
+          if (index === -1) return { tasks: [...tasks, task], syncedVersions };
           tasks[index] = task;
-          return { tasks };
+          return { tasks, syncedVersions };
         }),
 
       applyUndo: (restore, remove) =>
@@ -1073,6 +1097,8 @@ export const useTasksStore = create<TasksState>()(
         pendingDeletedIds: state.pendingDeletedIds,
         pendingCreateIds: state.pendingCreateIds,
         lastPulledAt: state.lastPulledAt,
+        pullCursor: state.pullCursor,
+        syncedVersions: state.syncedVersions,
         sharedCursors: state.sharedCursors,
         syncedUserId: state.syncedUserId,
       }),
@@ -1083,6 +1109,8 @@ export const useTasksStore = create<TasksState>()(
           pendingDeletedIds: string[];
           pendingCreateIds: string[];
           lastPulledAt: string | null;
+          pullCursor: string | null;
+          syncedVersions: Record<string, unknown>;
           sharedCursors: Record<string, unknown>;
           syncedUserId: string | null;
         }>;
@@ -1101,6 +1129,15 @@ export const useTasksStore = create<TasksState>()(
             ? p.pendingCreateIds
             : base.pendingCreateIds,
           lastPulledAt: typeof p?.lastPulledAt === "string" ? p.lastPulledAt : null,
+          pullCursor: typeof p?.pullCursor === "string" ? p.pullCursor : null,
+          syncedVersions:
+            p?.syncedVersions && typeof p.syncedVersions === "object"
+              ? Object.fromEntries(
+                  Object.entries(p.syncedVersions).filter(
+                    (e): e is [string, number] => typeof e[1] === "number",
+                  ),
+                )
+              : {},
           sharedCursors:
             p?.sharedCursors && typeof p.sharedCursors === "object"
               ? Object.fromEntries(

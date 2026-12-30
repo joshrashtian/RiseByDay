@@ -12,6 +12,7 @@ export type {
 
 import type {
   CanvasTaskMetadata,
+  IcsTaskSource,
   RecurrenceWeekday,
   TaskRecurrence,
   TaskKind,
@@ -33,6 +34,17 @@ export function parseCanvasMetadata(raw: unknown): CanvasTaskMetadata | undefine
     ...(course ? { course } : {}),
     ...(courseId ? { courseId } : {}),
     ...(assignmentUrl ? { assignmentUrl } : {}),
+  };
+}
+
+/** Revives `metadata.ics` from storage; drops junk. */
+export function parseIcsSource(raw: unknown): IcsTaskSource | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { file, calendar } = raw as Record<string, unknown>;
+  if (typeof file !== "string" || !file) return undefined;
+  return {
+    file,
+    ...(typeof calendar === "string" && calendar ? { calendar } : {}),
   };
 }
 

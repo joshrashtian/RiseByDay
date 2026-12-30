@@ -89,7 +89,7 @@ project. `supabase/README.md` covers the dev/prod split and the sync contract.
 |---|---|
 | Typed client | `src/cloud/supabase.ts` (`createClient<Database>`) |
 | Auth | `src/features/auth/authStore.ts` |
-| Task sync | `src/cloud/sync/tasksSync.ts` — `syncNow()` pushes dirty rows, then pulls a delta |
+| Task sync | `src/cloud/sync/tasksSync.ts` — `syncNow()` pulls a delta, then pushes dirty rows; merge rules in `taskMerge.ts` |
 | Category sync | `src/cloud/sync/categoriesSync.ts` — three-way merge against a persisted last-synced snapshot; runs at the start of `syncNow()` |
 | Row types | `src/types/database.ts` — hand-maintained mirror of the SQL |
 | Row ⇄ domain | `src/cloud/mappers.ts` — pure, no React |
@@ -99,8 +99,8 @@ the portable set: copy them into a CLI or React Native client and the only
 change needed is the `@/` path alias.
 
 Two rules the schema depends on: `tasks.updated_at` is **client-owned** (it is
-the delta cursor and the last-write-wins token, so there is no server trigger on
-it), and deletes are **soft** — `deleted_at` is set so other devices observe the
+the last-write-wins token, so there is no server trigger on it; the delta cursor
+is the server-stamped `server_updated_at`), and deletes are **soft** — `deleted_at` is set so other devices observe the
 delete on their next pull.
 
 ### Spotify

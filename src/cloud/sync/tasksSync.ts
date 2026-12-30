@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import { isAxiosError } from "axios";
-import { api } from "@/cloud/api";
+import { api, isApiUnavailable } from "@/cloud/api";
 import { supabase } from "@/cloud/supabase";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useTasksStore } from "@/features/tasks/tasksStore";
 import { useProjectsStore } from "@/features/projects/projectsStore";
 import { canEditProjectTasks, isOthersTask } from "@/features/projects/projects";
 import { rowToTask, taskToRow } from "@/cloud/mappers";
+import { isTaskDirty } from "@/cloud/sync/taskMerge";
 import { syncCategories } from "@/cloud/sync/categoriesSync";
 import { syncBlocks } from "@/cloud/sync/blocksSync";
 import {
@@ -35,10 +36,6 @@ let isSyncing = false;
 /** Set when syncNow() is called mid-sync, so changes made during it (a new
  * task, say) go out right after instead of waiting for the next interval. */
 let rerunRequested = false;
-/** Epoch ms watermark for locally-dirty tasks; module-scoped (not persisted) — a
- * restart re-pushes unchanged tasks once, which is harmless since upserts are
- * idempotent. */
-let lastPushedAt = 0;
 
 /** The create endpoint lives on the RiseByDay API; builds without
  * VITE_API_URL fall back to upserting new tasks straight into Supabase. */
@@ -64,6 +61,7 @@ function taskToServerRow(task: Task, userId: string): TaskRow {
  * that leaves user_id and created_at alone. One request per task; there are
  * only ever a handful between syncs. */
 async function pushOthersTasks(tasks: Task[]) {
+  const { markSynced } = useTasksStore.getState();
   for (const task of tasks) {
     // A collaborator's task can't leave the project; nothing to send.
     if (!task.projectId || !isProjectOnServer(task.projectId)) continue;
@@ -75,6 +73,7 @@ async function pushOthersTasks(tasks: Task[]) {
     } = taskToServerRow(task, task.createdBy!);
     const { error } = await supabase.from("tasks").update(fields).eq("id", task.id);
     if (error) throw error;
+    markSynced([task]);
   }
 }
 
@@ -114,18 +113,19 @@ function isAlreadyCreated(err: unknown) {
   return typeof detail === "string" && detail.includes("duplicate key");
 }
 
-/** POSTs each pending create; returns the ids that still aren't on the server,
- * and the ones just created that need a follow-up upsert (the create endpoint
- * drops `project_id`).
+/** POSTs each pending create; returns the ids the API rejected, and the ones
+ * that still need the upsert: those in a project (the create endpoint drops
+ * `project_id`), and everything left once the API turns out to be unreachable.
  * Goes in creation order, so a parent always lands before its subtasks — the
  * parent_id foreign key would reject them otherwise. */
 async function pushPendingCreates(
   userId: string,
-): Promise<{ failed: Set<string>; needsProject: Set<string> }> {
+): Promise<{ failed: Set<string>; needsUpsert: Set<string> }> {
   const { tasks, pendingCreateIds } = useTasksStore.getState();
   const failed = new Set<string>();
-  const needsProject = new Set<string>();
+  const needsUpsert = new Set<string>();
   const done: string[] = [];
+  let apiDown = false;
 
   for (const id of pendingCreateIds) {
     const task = tasks.find((t) => t.id === id);
@@ -137,14 +137,24 @@ async function pushPendingCreates(
       failed.add(id);
       continue;
     }
+    if (apiDown) {
+      needsUpsert.add(id);
+      continue;
+    }
     try {
       await api.post("/tasksapi/tasks/create", taskToServerRow(task, userId));
       done.push(id);
-      if (task.projectId) needsProject.add(id);
+      if (task.projectId) needsUpsert.add(id);
+      else useTasksStore.getState().markSynced([task]);
     } catch (err) {
       if (isAlreadyCreated(err)) {
+        // Upsert too: it may have been edited since the attempt that landed.
         done.push(id);
-        if (task.projectId) needsProject.add(id);
+        needsUpsert.add(id);
+      } else if (isApiUnavailable(err)) {
+        console.warn("RiseByDay API unreachable; creating tasks directly", err);
+        apiDown = true;
+        needsUpsert.add(id);
       } else {
         console.error(`Task create failed for ${id}`, err);
         failed.add(id);
@@ -153,7 +163,7 @@ async function pushPendingCreates(
   }
 
   useTasksStore.getState().clearPendingCreateIds(done);
-  return { failed, needsProject };
+  return { failed, needsUpsert };
 }
 
 /** Keeps `.in()` filters well under PostgREST's URL length limit. */
@@ -192,16 +202,16 @@ async function adoptRemoteIcsDuplicates(
   return superseded;
 }
 
-/** Returns true when every pending create reached the API. */
+/** Returns true when every pending create reached the server. */
 async function pushLocalChanges(userId: string): Promise<boolean> {
   const state = useTasksStore.getState();
-  const pushTime = Date.now();
-  // New tasks go through the API; a create that failed stays pending and is
-  // kept out of the upsert so it's retried as a create next sync.
+  // New tasks go through the API; one it rejected stays pending and is kept
+  // out of the upsert (a bad row would fail the whole batch), so it's retried
+  // as a create next sync.
   const pendingCreates = hasApi ? new Set(state.pendingCreateIds) : new Set<string>();
-  const { failed: failedCreates, needsProject } = hasApi
+  const { failed: failedCreates, needsUpsert } = hasApi
     ? await pushPendingCreates(userId)
-    : { failed: new Set<string>(), needsProject: new Set<string>() };
+    : { failed: new Set<string>(), needsUpsert: new Set<string>() };
 
   // Tombstones first: removing ICS events and re-importing them before the
   // next sync would otherwise insert the new rows while the old ones are still
@@ -232,10 +242,8 @@ async function pushLocalChanges(userId: string): Promise<boolean> {
 
   const dirty = state.tasks.filter(
     (t) =>
-      (t.updatedAt.getTime() > lastPushedAt &&
-        !pendingCreates.has(t.id) &&
-        !failedCreates.has(t.id)) ||
-      (needsProject.has(t.id) && projectsCloudReady()),
+      isTaskDirty(t, state.syncedVersions) &&
+      (!pendingCreates.has(t.id) || needsUpsert.has(t.id)),
   );
   const superseded = await adoptRemoteIcsDuplicates(
     userId,
@@ -263,13 +271,15 @@ async function pushLocalChanges(userId: string): Promise<boolean> {
       .from("tasks")
       .upsert(toUpsert.map((t) => taskToServerRow(t, userId)));
     if (error) throw error;
+    useTasksStore.getState().markSynced(toUpsert);
   }
+  useTasksStore
+    .getState()
+    .clearPendingCreateIds(
+      state.pendingCreateIds.filter((id) => !failedCreates.has(id)),
+    );
   await pushOthersTasks(othersTasks);
-  if (!hasApi) {
-    useTasksStore.getState().clearPendingCreateIds(state.pendingCreateIds);
-  }
 
-  lastPushedAt = pushTime;
   return failedCreates.size === 0;
 }
 
@@ -278,19 +288,65 @@ function isRlsViolation(error: { code?: string } | null): boolean {
   return error?.code === "42501";
 }
 
-/** Rows per request when pulling a shared project's tasks. */
-const SHARED_PULL_PAGE = 500;
+/** Rows per request when pulling tasks. */
+const PULL_PAGE = 500;
 
-/** Applies a pulled row: tombstones delete, newer rows replace older ones. */
-function applyRemoteRow(row: TaskRow) {
-  if (row.deleted_at) {
-    useTasksStore.getState().removeFromRemote(row.id);
-    return;
-  }
-  const local = useTasksStore.getState().tasks.find((t) => t.id === row.id);
-  const remoteTask = rowToTask(row);
-  if (!local || remoteTask.updatedAt.getTime() > local.updatedAt.getTime()) {
-    useTasksStore.getState().upsertFromRemote(remoteTask);
+/** `server_updated_at` is stamped just before its transaction commits, so a row
+ * can become visible after a later-stamped one was already pulled. Each pull
+ * re-reads this much before the cursor; merging a row twice is a no-op. */
+const CURSOR_OVERLAP_MS = 10_000;
+
+/**
+ * Pulls and merges every row where `column` is `value`, from `cursor` on, and
+ * passes the newest stamp of each page to `saveCursor` (return false to stop).
+ *
+ * Pages on `server_updated_at`, which the server stamps on every write. The
+ * client-owned `updated_at` would miss edits made offline: they arrive late
+ * carrying a time the cursor has already passed.
+ */
+async function pullTasks(
+  column: "user_id" | "project_id",
+  value: string,
+  cursor: string | null,
+  saveCursor: (cursor: string) => boolean,
+) {
+  // Before migration 1200 there is no server stamp, so there is no safe
+  // cursor: read everything each time.
+  const hasServerStamp = projectsCloudReady();
+  const stamp = hasServerStamp ? "server_updated_at" : "updated_at";
+  const since =
+    hasServerStamp && cursor
+      ? new Date(new Date(cursor).getTime() - CURSOR_OVERLAP_MS).toISOString()
+      : null;
+  let after: { at: string; id: string } | null = null;
+
+  for (;;) {
+    let query = supabase
+      .from("tasks")
+      .select("*")
+      .eq(column, value)
+      .order(stamp, { ascending: true })
+      .order("id", { ascending: true })
+      .limit(PULL_PAGE);
+    // `id` breaks ties, so rows sharing a stamp can't fall between pages.
+    if (after) {
+      query = query.or(
+        `${stamp}.gt."${after.at}",and(${stamp}.eq."${after.at}",id.gt.${after.id})`,
+      );
+    } else if (since) {
+      query = query.gt(stamp, since);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const rows = (data ?? []) as TaskRow[];
+    useTasksStore.getState().applyRemoteRows(rows, hasServerStamp);
+
+    const last = rows.at(-1);
+    if (!last) return;
+    after = { at: last[stamp]!, id: last.id };
+    if (hasServerStamp && !saveCursor(after.at)) return;
+    if (rows.length < PULL_PAGE) return;
   }
 }
 
@@ -299,9 +355,8 @@ function applyRemoteRow(row: TaskRow) {
  * created it. The personal pull below only sees rows where user_id is this
  * user, so collaborators' tasks would never arrive otherwise.
  *
- * Paged on `server_updated_at`, which the server stamps on every write, with
- * a cursor per project: collaborators' clocks can't put rows behind it, and a
- * project just joined (no cursor yet) is pulled from the start.
+ * One cursor per project: a project just joined (no cursor yet) is pulled
+ * from the start.
  */
 async function pullSharedProjectTasks(userId: string) {
   if (!projectsCloudReady()) return;
@@ -311,27 +366,15 @@ async function pullSharedProjectTasks(userId: string) {
     .map((p) => p.id);
 
   for (const projectId of projectIds) {
-    for (;;) {
-      const cursor = useTasksStore.getState().sharedCursors[projectId];
-      let query = supabase
-        .from("tasks")
-        .select("*")
-        .eq("project_id", projectId)
-        .order("server_updated_at", { ascending: true })
-        .limit(SHARED_PULL_PAGE);
-      if (cursor) query = query.gt("server_updated_at", cursor);
-      const { data, error } = await query;
-      if (error) throw error;
-
-      const rows = (data ?? []) as TaskRow[];
-      for (const row of rows) applyRemoteRow(row);
-
-      const last = rows.at(-1)?.server_updated_at;
+    const cursor = useTasksStore.getState().sharedCursors[projectId] ?? null;
+    await pullTasks("project_id", projectId, cursor, (next) => {
       // Left the project mid-pull: its cursor was just cleared, don't revive it.
-      if (!useProjectsStore.getState().projects.some((p) => p.id === projectId)) break;
-      if (last) useTasksStore.getState().setSharedCursor(projectId, last);
-      if (rows.length < SHARED_PULL_PAGE) break;
-    }
+      if (!useProjectsStore.getState().projects.some((p) => p.id === projectId)) {
+        return false;
+      }
+      useTasksStore.getState().setSharedCursor(projectId, next);
+      return true;
+    });
     await dropTasksMovedOut(projectId, userId);
   }
 }
@@ -349,18 +392,18 @@ async function dropTasksMovedOut(projectId: string, userId: string) {
   // Paged: PostgREST caps a response (1000 rows by default), and a truncated
   // set would drop tasks that are still there.
   const live = new Set<string>();
-  for (let from = 0; ; from += SHARED_PULL_PAGE) {
+  for (let from = 0; ; from += PULL_PAGE) {
     const { data, error } = await supabase
       .from("tasks")
       .select("id")
       .eq("project_id", projectId)
       .is("deleted_at", null)
       .order("id")
-      .range(from, from + SHARED_PULL_PAGE - 1);
+      .range(from, from + PULL_PAGE - 1);
     if (error) throw error;
     const ids = ((data ?? []) as Pick<TaskRow, "id">[]).map((r) => r.id);
     for (const id of ids) live.add(id);
-    if (ids.length < SHARED_PULL_PAGE) break;
+    if (ids.length < PULL_PAGE) break;
   }
   for (const task of local) {
     if (!live.has(task.id)) useTasksStore.getState().removeFromRemote(task.id);
@@ -368,35 +411,11 @@ async function dropTasksMovedOut(projectId: string, userId: string) {
 }
 
 async function pullRemoteChanges(userId: string) {
-  const since = useTasksStore.getState().lastPulledAt ?? new Date(0).toISOString();
-  const { data, error } = await supabase
-    .from("tasks")
-    .select("*")
-    .eq("user_id", userId)
-    .gt("updated_at", since);
-  if (error) throw error;
-
-  const pullTime = new Date().toISOString();
-  const localTasks = useTasksStore.getState().tasks;
-
-  for (const row of (data ?? []) as TaskRow[]) {
-    if (row.deleted_at) {
-      useTasksStore.getState().removeFromRemote(row.id);
-      continue;
-    }
-    const local = localTasks.find((t) => t.id === row.id);
-    const remoteTask = rowToTask(row);
-    // Without the project_id column the row can't say which project the task
-    // is in, so keep the local assignment instead of wiping it.
-    if (!projectsCloudReady() && local?.projectId) {
-      remoteTask.projectId = local.projectId;
-    }
-    if (!local || remoteTask.updatedAt.getTime() > local.updatedAt.getTime()) {
-      useTasksStore.getState().upsertFromRemote(remoteTask);
-    }
-  }
-
-  useTasksStore.getState().setLastPulledAt(pullTime);
+  const { pullCursor, setPullCursor } = useTasksStore.getState();
+  await pullTasks("user_id", userId, pullCursor, (next) => {
+    setPullCursor(next);
+    return true;
+  });
 }
 
 /** Local tasks belong to one account. Pushing another account's tasks under
@@ -412,12 +431,13 @@ function claimLocalTasksFor(userId: string) {
     return;
   }
   resetForAccount(userId);
-  lastPushedAt = 0;
 }
 
-/** Syncs categories and blocks, then pushes local task changes to Supabase and pulls
- * remote changes down. Configs go first so tasks pulled from another device
- * arrive with the categories and blocks they reference.
+/** Syncs categories, blocks and projects, then pulls remote task changes and
+ * pushes local ones. Configs go first so tasks pulled from another device
+ * arrive with the categories and blocks they reference. Tasks pull before they
+ * push so a device that has been away compares its copies with the server's
+ * before writing, instead of overwriting newer edits with stale rows.
  * No-ops when signed out or offline; only one sync runs at a time. */
 export async function syncNow() {
   if (useAuthStore.getState().status !== "signedIn") return;
@@ -450,10 +470,10 @@ export async function syncNow() {
         configsSynced = false;
       }
     }
-    const createsPushed = await pushLocalChanges(userId);
-    await backfillProjectIds(userId);
     await pullRemoteChanges(userId);
     await pullSharedProjectTasks(userId);
+    const createsPushed = await pushLocalChanges(userId);
+    await backfillProjectIds(userId);
     setStatus(createsPushed && configsSynced ? "synced" : "error");
   } catch (err) {
     console.error("Task sync failed", err);

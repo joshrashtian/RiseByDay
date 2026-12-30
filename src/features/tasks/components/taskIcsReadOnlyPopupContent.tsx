@@ -27,6 +27,8 @@ export function taskIcsReadOnlyPopupContent({
   const kindVisual = getTaskKindVisual(task.kind);
   const KindIcon = kindVisual.Icon;
   const when = formatRange(task);
+  // The top-level copy doesn't survive a restart or sync.
+  const location = task.metadata?.class?.location ?? task.classLocation;
   const importedAt = task.createdAt
     ? DateTime.fromJSDate(task.createdAt).toLocaleString(DateTime.DATETIME_MED)
     : null;
@@ -79,13 +81,13 @@ export function taskIcsReadOnlyPopupContent({
             </dd>
           </div>
         ) : null}
-        {task.classLocation ? (
+        {location ? (
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
               Location
             </dt>
             <dd className="mt-1 text-sm text-ink">
-              {task.classLocation}
+              {location}
             </dd>
           </div>
         ) : null}

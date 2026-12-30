@@ -1,15 +1,16 @@
 -- ---------------------------------------------------------------------------
 -- 0900 · Profiles: full_name
 --
--- The user's real name, separate from `display_name` (what the social screen
--- shows) and `username` (the public handle). Null until the user or their
--- sign-up metadata provides one.
+-- The user's real name, separate from `username` (the public handle). Null
+-- until the user or their sign-up metadata provides one. Migration 0200 now
+-- creates the column too; this covers tables made before it did, and makes
+-- sure the sign-up function writes only columns that exist.
 -- ---------------------------------------------------------------------------
 
 alter table public.profiles
   add column if not exists full_name text;
 
--- Fill it on sign-up from the same metadata keys `display_name` falls back to.
+-- Fill it on sign-up from the auth metadata.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -17,16 +18,9 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, display_name, full_name, avatar_url)
+  insert into public.profiles (id, full_name, avatar_url)
   values (
     new.id,
-    new.email,
-    coalesce(
-      new.raw_user_meta_data ->> 'display_name',
-      new.raw_user_meta_data ->> 'full_name',
-      new.raw_user_meta_data ->> 'name',
-      split_part(coalesce(new.email, ''), '@', 1)
-    ),
     coalesce(
       new.raw_user_meta_data ->> 'full_name',
       new.raw_user_meta_data ->> 'name'

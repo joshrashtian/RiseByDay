@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   IoCalendarOutline,
   IoDocumentTextOutline,
@@ -7,6 +7,10 @@ import {
 import { Checkbox } from "@/ui/checkbox/checkbox";
 import { GOOGLE_CALENDAR_ENABLED } from "@/lib/featureFlags";
 import { parseIcsFile } from "@/features/integrations/ics/parseIcsFile";
+import {
+  groupIcsSources,
+  type IcsSourceGroup,
+} from "@/features/integrations/ics/reconcile";
 import {
   formatLastImport,
   useCalendarIntegrationsStore,
@@ -58,11 +62,11 @@ export function ConnectedCalendarsSection() {
   const markIcsImportComplete = useCalendarIntegrationsStore(
     (s) => s.markIcsImportComplete,
   );
-  const importIcsTasks = useTasksStore((s) => s.importIcsTasks);
-  const removeAllIcsTasks = useTasksStore((s) => s.removeAllIcsTasks);
-  const icsTaskCount = useTasksStore(
-    (s) => s.tasks.filter((task) => task.kind === "ics").length,
-  );
+  const importIcsFile = useTasksStore((s) => s.importIcsFile);
+  const removeIcsTasks = useTasksStore((s) => s.removeIcsTasks);
+  const tasks = useTasksStore((s) => s.tasks);
+  const icsSources = useMemo(() => groupIcsSources(tasks), [tasks]);
+  const icsTaskCount = icsSources.reduce((sum, source) => sum + source.count, 0);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusTone, setStatusTone] = useState<"info" | "success" | "error">(
@@ -133,10 +137,11 @@ export function ConnectedCalendarsSection() {
     setIsImportingIcs(true);
     try {
       const text = await file.text();
-      const { events, skipped: parseSkipped } = parseIcsFile(text);
-      if (events.length === 0) {
+      const { events, skipped, uids, range, calendarName } = parseIcsFile(text);
+      // A file of only cancelled events still has events to remove.
+      if (events.length === 0 && uids.size === 0) {
         showStatus(
-          parseSkipped > 0
+          skipped > 0
             ? "No valid events found in that file."
             : "That file did not contain any calendar events.",
           "error",
@@ -144,37 +149,62 @@ export function ConnectedCalendarsSection() {
         return;
       }
 
-      const { imported, skipped: dedupeSkipped } = importIcsTasks(
-        events.map((item) => ({
+      const { added, updated, removed } = importIcsFile({
+        source: {
+          file: file.name,
+          ...(calendarName ? { calendar: calendarName } : {}),
+        },
+        payloads: events.map((item) => ({
           title: item.title,
           dueDate: item.dueDate,
           endDate: item.endDate,
           category: item.category,
           classLocation: item.location,
+          description: item.description,
           icsUid: item.uid,
         })),
-      );
+        uids,
+        range,
+      });
 
-      markIcsImportComplete(imported);
-      const skippedTotal = parseSkipped + dedupeSkipped;
+      markIcsImportComplete(added);
+      const summary =
+        added || updated || removed
+          ? `${file.name} imported: ${added} added, ${updated} updated, ${removed} removed.`
+          : `${file.name} is already up to date.`;
       showStatus(
-        `Imported ${imported} ICS event${imported === 1 ? "" : "s"} as read-only calendar items.${skippedTotal > 0 ? ` Skipped ${skippedTotal} duplicate or invalid entries.` : ""}`,
+        skipped > 0
+          ? `${summary} Skipped ${skipped} duplicate or invalid ${skipped === 1 ? "entry" : "entries"}.`
+          : summary,
         "success",
       );
-    } catch {
-      showStatus("Could not read that `.ics` file.", "error");
+    } catch (err) {
+      showStatus(
+        err instanceof DOMException && err.name === "QuotaExceededError"
+          ? "That file has too many events to store. Nothing was imported."
+          : "Could not read that `.ics` file.",
+        "error",
+      );
     } finally {
       setIsImportingIcs(false);
     }
   };
 
   const onClearIcsImports = () => {
-    const removed = removeAllIcsTasks();
+    const removed = removeIcsTasks();
     showStatus(
       removed > 0
         ? `Removed ${removed} imported ICS event${removed === 1 ? "" : "s"}.`
         : "No imported ICS events to remove.",
       removed > 0 ? "success" : "info",
+    );
+  };
+
+  const onRemoveIcsSource = (source: IcsSourceGroup) => {
+    const removed = removeIcsTasks(source.key);
+    showStatus(
+      `Removed ${removed} event${removed === 1 ? "" : "s"} from ${source.label}.`,
+      "success",
     );
   };
 
@@ -234,6 +264,35 @@ export function ConnectedCalendarsSection() {
             onChange={onIcsFileSelected}
           />
 
+          {icsSources.length > 0 ? (
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {icsSources.map((source) => (
+                <li
+                  key={source.key}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink" title={source.label}>
+                      {source.label}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {source.detail ? `${source.detail} · ` : null}
+                      {source.count} event{source.count === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => onRemoveIcsSource(source)}
+                    styling="bordered"
+                    aria-label={`Remove events from ${source.label}`}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -243,7 +302,7 @@ export function ConnectedCalendarsSection() {
               <IoDocumentTextOutline className="size-4" aria-hidden />
               {isImportingIcs ? "Importing…" : "Choose .ics file"}
             </Button>
-            {icsTaskCount > 0 ? (
+            {icsSources.length > 1 ? (
               <Button
                 type="button"
                 onClick={onClearIcsImports}
