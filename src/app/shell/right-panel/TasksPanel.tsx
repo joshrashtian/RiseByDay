@@ -152,7 +152,7 @@ export function TasksPanel() {
               >
                 <div className="flex items-start justify-between gap-1.5">
                   <span
-                    className={`flex-1 truncate font-ppneue text-[12.5px] font-medium leading-snug ${tokens.primaryText} ${
+                    className={`flex-1 truncate font-eudoxus text-[12.5px] font-medium leading-snug ${tokens.primaryText} ${
                       task.done ? "line-through" : ""
                     }`}
                   >

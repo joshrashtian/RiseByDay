@@ -107,7 +107,7 @@ export function GlobalPomodoroDock({ rightInset = 0 }: GlobalPomodoroDockProps) 
                 {formatPomodoroTime(secondsLeft)}
               </p>
               {linkedTaskTitle ? (
-                <p className="truncate font-ppneue text-xs font-medium text-muted">
+                <p className="truncate font-eudoxus text-xs font-medium text-muted">
                   {linkedTaskTitle}
                 </p>
               ) : null}

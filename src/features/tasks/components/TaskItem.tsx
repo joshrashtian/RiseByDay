@@ -261,7 +261,7 @@ export function TaskItem({
             onToggle();
           }
         }}
-        className="group relative cursor-pointer overflow-hidden  px-4 py-3.5 outline-none backdrop-blur-xl backdrop-saturate-150 ring-1 ring-line/30 transition-shadow focus-visible:ring-2 focus-visible:ring-line-strong/50 active:scale-[0.99]"
+        className="group relative cursor-pointer overflow-hidden  px-4 py-3.5 outline-none backdrop-blur-xl backdrop-saturate-150 hover:scale-[1.01] duration-300 focus-visible:ring-2 focus-visible:ring-line-strong/50 active:scale-[0.99]"
       >
         <div
           className="pointer-events-none absolute inset-0  dark:bg-zinc-800 to-transparent opacity-80"
@@ -313,14 +313,19 @@ export function TaskItem({
             </span>
           </div>
           <div
-            className="flex min-w-0 flex-wrap items-center pl-8 text-xs font-medium text-muted"
+            className="flex min-w-0 flex-col gap-3  pl-8 text-xs font-medium text-muted"
             onClick={(e) => e.stopPropagation()}
           >
-            {task.block ? (
-              <span className="rounded-md absolute top-0 right-0 bg-sky-700 px-2 py-0.5 text-white  ">
-                {task.block}
-              </span>
+
+            {task.dueDate ? (
+              <time
+                dateTime={taskDueToIso(task.dueDate)}
+                className="rounded-md font-mono  "
+              >
+                {formatTaskDue(task.dueDate)}
+              </time>
             ) : null}
+            <div className="flex flex-wrap gap-3">
             {task.category ? (
               <span
                 className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border px-2 py-0.5"
@@ -335,39 +340,12 @@ export function TaskItem({
                   : null}
                 <span className="wrap-break-word">{task.category}</span>
               </span>
-            ) : null}
-            {task.dueDate ? (
-              <time
-                dateTime={taskDueToIso(task.dueDate)}
-                className="rounded-md font-mono  "
-              >
-                {formatTaskDue(task.dueDate)}
-              </time>
-            ) : null}
-            {progress.total > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setFocusSubtaskInput(false);
-                  setSubtasksOpen((open) => !open);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 ring-1 transition-colors ${
-                  progress.done === progress.total
-                    ? "bg-emerald-500/12 text-emerald-800 ring-emerald-500/25 dark:text-emerald-200"
-                    : "bg-surface/50 ring-line/80 hover:bg-sunken/50"
-                }`}
-                aria-expanded={subtasksOpen}
-                aria-label={`${progress.done} of ${progress.total} subtasks done`}
-              >
-                <span className="font-mono">
-                  {progress.done}/{progress.total}
-                </span>
-                <IoChevronDown
-                  className={`h-3 w-3 transition-transform ${subtasksOpen ? "rotate-180" : ""}`}
-                  aria-hidden
-                />
-              </button>
-            ) : null}
+              ) : null}
+            {task.block ? (
+              <span className="rounded-md absolute top-0 right-0 bg-sky-700 px-2 py-0.5 text-white  ">
+                {task.block}
+              </span>
+              ) : null}
             {task.priority ? (
               <span
                 className={`rounded-md px-2 py-0.5 ring-1 ${priorityChipClass(task.priority)}`}
@@ -405,6 +383,34 @@ export function TaskItem({
                 ) : null}
               </span>
             ))}
+</div>
+            {progress.total > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusSubtaskInput(false);
+                  setSubtasksOpen((open) => !open);
+                }}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 ring-1 transition-colors ${
+                  progress.done === progress.total
+                    ? "bg-emerald-500/12 text-emerald-800 ring-emerald-500/25 dark:text-emerald-200"
+                    : "bg-surface/50 ring-line/80 hover:bg-sunken/50"
+                }`}
+                aria-expanded={subtasksOpen}
+                aria-label={`${progress.done} of ${progress.total} subtasks done`}
+              >
+                <span className="font-mono">
+                  {progress.done}/{progress.total}
+                </span>
+                <IoChevronDown
+                  className={`h-3 w-3 transition-transform ${subtasksOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+            ) : null}
+
+
+
             <div className="absolute right-0 bottom-0 flex flex-row gap-1 opacity-0 transition-opacity group-hover:opacity-100">
               <button
                 type="button"

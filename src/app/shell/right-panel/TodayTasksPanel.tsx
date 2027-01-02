@@ -195,7 +195,7 @@ export function TodayTasksPanel({ compact = false }: TodayTasksPanelProps) {
             </div>
           ) : null}
           <p
-            className={`truncate font-ppneue font-medium text-ink ${
+            className={`truncate font-eudoxus font-medium text-ink ${
               compact ? "text-[12px] leading-snug" : "text-[13px]"
             }`}
           >
@@ -205,7 +205,7 @@ export function TodayTasksPanel({ compact = false }: TodayTasksPanelProps) {
       ))}
       {panelTasks.length === 0 ? (
         <div className="py-4 pl-1">
-          <p className="font-ppneue text-sm font-medium text-faint">
+          <p className="font-eudoxus text-sm font-medium text-faint">
             Nothing here yet.
           </p>
           <p className="mt-1 font-eudoxus text-xs text-faint">

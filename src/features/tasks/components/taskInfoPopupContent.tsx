@@ -191,11 +191,11 @@ function TaskInfoPopup({
 {task.kind === "canvas-ics" && <CanvasLmsIcon className="text-xl" />}
         <div className="min-w-0 flex-1 ">
           {task.kind !== "canvas-ics" ?
-            <p className="text-xs font-ppneue font-semibold uppercase tracking-wide text-muted">
+            <p className="text-xs font-eudoxus font-semibold uppercase tracking-wide text-muted">
               {kindVisual.label}
 
             </p>
-            : <p className="text-xs font-ppneue font-semibold uppercase tracking-wide text-muted">
+            : <p className="text-xs font-eudoxus font-semibold uppercase tracking-wide text-muted">
               Canvas Assignment
             </p>}
           <input

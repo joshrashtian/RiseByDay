@@ -153,9 +153,10 @@ function CalendarMainPage() {
   );
 
   const openAddTaskForDay = useCallback(
-    (day: DateTime) => {
+    (day: DateTime, block?: string) => {
       openTaskCreator({
         initialDueLocal: dueLocalInputForCalendarDayEnd(day),
+        initialBlock: block,
       });
     },
     [openTaskCreator],
@@ -229,7 +230,10 @@ function CalendarMainPage() {
       const weekEnd = weekStart.plus({ days: 6 });
       return `Week ${weekStart.weekNumber} · ${weekStart.toFormat("d MMM")}–${weekEnd.toFormat("d MMM yyyy")}`;
     }
-    if (mode === "day") return focus.toFormat("cccc, d MMMM yyyy");
+    if (mode === "day") {
+      const sameYear = focus.hasSame(DateTime.local(), "year");
+      return focus.toFormat(sameYear ? "cccc, d MMMM" : "cccc, d MMMM yyyy");
+    }
     if (mode === "custom") {
       const end = focus.plus({ days: Math.max(1, customDayCount) - 1 });
       if (focus.month !== end.month) {

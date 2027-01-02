@@ -2,7 +2,12 @@ import { DateTime } from "luxon";
 
 export type CalendarDropTarget =
   | { kind: "timed"; dayIso: string; minuteOfDay: number }
-  | { kind: "all-day"; dayIso: string };
+  | {
+      kind: "all-day";
+      dayIso: string;
+      /** Day-view columns only: the block to file under, "" for none. */
+      block?: string;
+    };
 
 const DROP_ATTR = "data-calendar-drop";
 const DROP_ACTIVE_CLASS = "calendar-drop-active";
@@ -26,7 +31,8 @@ export function resolveCalendarDropTarget(
   }
 
   if (kind === "all-day") {
-    return { kind: "all-day", dayIso };
+    const block = el.getAttribute("data-calendar-block");
+    return { kind: "all-day", dayIso, ...(block != null ? { block } : {}) };
   }
 
   return null;
@@ -40,7 +46,11 @@ export function setActiveCalendarDropTarget(x: number, y: number) {
   const selector =
     target.kind === "timed"
       ? `[${DROP_ATTR}="timed"][data-calendar-day="${target.dayIso}"][data-calendar-minute="${target.minuteOfDay}"]`
-      : `[${DROP_ATTR}="all-day"][data-calendar-day="${target.dayIso}"]`;
+      : `[${DROP_ATTR}="all-day"][data-calendar-day="${target.dayIso}"]${
+          target.block != null
+            ? `[data-calendar-block="${CSS.escape(target.block)}"]`
+            : ""
+        }`;
 
   document.querySelector(selector)?.classList.add(DROP_ACTIVE_CLASS);
 }

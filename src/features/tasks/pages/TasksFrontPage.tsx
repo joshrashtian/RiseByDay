@@ -186,7 +186,7 @@ export const TasksFrontPage = ({ activeBlockName }: Props) => {
               animate={{ opacity: 1, y: 0 }}
               className={`flex min-h-32 flex-col items-center justify-center gap-2 px-4 text-center sm:min-h-28 ${pomodoroPanelOpen ? "pointer-events-none opacity-40" : ""}`}
             >
-              <p className="font-ppneue text-xl font-medium opacity-75">
+              <p className="font-eudoxus text-xl font-medium opacity-75">
                 {sortedTasks.length === 0
                   ? "Nothing here yet"
                   : activeCount === 0

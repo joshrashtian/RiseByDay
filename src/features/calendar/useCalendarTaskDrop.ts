@@ -20,10 +20,11 @@ export function useCalendarTaskDrop() {
   const draggedTaskId = useHomeFocusStore((s) => s.draggedTaskId);
   const updateDragPointer = useHomeFocusStore((s) => s.updateDragPointer);
   const endTaskDrag = useHomeFocusStore((s) => s.endTaskDrag);
-  const { tasks, setTaskSchedule } = useTasksStore(
+  const { tasks, setTaskSchedule, setTaskBlock } = useTasksStore(
     useShallow((s) => ({
       tasks: s.tasks,
       setTaskSchedule: s.setTaskSchedule,
+      setTaskBlock: s.setTaskBlock,
     })),
   );
 
@@ -43,6 +44,9 @@ export function useCalendarTaskDrop() {
             task.endDate,
           );
           setTaskSchedule(draggedTaskId, dueDate, endDate);
+          if (target.kind === "all-day" && target.block != null) {
+            setTaskBlock(draggedTaskId, target.block || undefined);
+          }
         }
       }
       clearActiveCalendarDropTarget();
@@ -80,6 +84,7 @@ export function useCalendarTaskDrop() {
     draggedTaskId,
     tasks,
     setTaskSchedule,
+    setTaskBlock,
     updateDragPointer,
     endTaskDrag,
   ]);

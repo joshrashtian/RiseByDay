@@ -67,9 +67,9 @@ export function CategoryPicker({
   };
 
   return (
-    <div className="absolute left-3 right-3 top-0 -translate-y-full rounded-xl border border-line/80 bg-surface/95 skew-x-12 shadow-lg">
+    <div className="absolute left-3 right-3 top-0 -translate-y-full rounded-xl border border-line/80 bg-surface/95  shadow-lg">
       <div className="mb-2 flex items-center gap-2 p-2">
-        <span className="shrink-0 text-[11px] font-semibold font-sans -skew-x-12 uppercase tracking-wide text-muted">
+        <span className="shrink-0 text-[11px] font-semibold font-sans uppercase tracking-wide text-muted">
           Category
         </span>
         <input
@@ -78,7 +78,7 @@ export function CategoryPicker({
           onChange={(e) => setCategoryDraft(e.target.value)}
           onKeyDown={onCategoryDraftKeyDown}
           placeholder="Type category..."
-          className="min-w-0 flex-1 rounded-md border -skew-x-12 border-line-strong/70 bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-line-strong"
+          className="min-w-0 flex-1 rounded-md border border-line-strong/70 bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-line-strong"
         />
       </div>
       {categoryOptionRows.length ? (

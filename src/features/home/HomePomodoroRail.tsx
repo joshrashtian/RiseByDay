@@ -106,7 +106,7 @@ export function HomePomodoroPanel({
               </p>
             </div>
             {linkedTaskTitle ? (
-              <p className="max-w-full truncate font-ppneue text-sm font-medium text-muted">
+              <p className="max-w-full truncate font-eudoxus text-sm font-medium text-muted">
                 {linkedTaskTitle}
               </p>
             ) : null}

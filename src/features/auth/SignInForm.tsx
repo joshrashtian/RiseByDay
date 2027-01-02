@@ -42,7 +42,7 @@ export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
       </h2>
 
       <div className="space-y-1">
-        <label className="font-ppneue flex flex-row gap-1 items-center" htmlFor={emailId}><IoMail /> Email</label>
+        <label className="font-eudoxus flex flex-row gap-1 items-center" htmlFor={emailId}><IoMail /> Email</label>
         <input
           id={emailId}
           type="email"
@@ -55,7 +55,7 @@ export function SignInForm({ onSuccess }: { onSuccess?: () => void }) {
       </div>
 
       <div className="space-y-1">
-        <label className="font-ppneue flex flex-row gap-1 items-center" htmlFor={passwordId}><IoKey /> Password</label>
+        <label className="font-eudoxus flex flex-row gap-1 items-center" htmlFor={passwordId}><IoKey /> Password</label>
         <input
           id={passwordId}
           type="password"
